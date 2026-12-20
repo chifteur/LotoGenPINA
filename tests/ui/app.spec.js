@@ -254,6 +254,32 @@ test('restores an active game after reload and reset clears the saved game', asy
   await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
 });
 
+test('expired restored cooldown never leaves drawing disabled', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  await expect(page.locator('#draw-button')).toBeDisabled();
+
+  await page.clock.fastForward(1500);
+  await page.reload();
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#draw-button')).toBeEnabled();
+  await page.locator('#draw-button').click();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+});
+
+test('resynchronizes an active cooldown when the tab regains visibility', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  await page.clock.fastForward(1000);
+
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('#draw-button')).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.locator('body').press('Space');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+});
+
 test('expires saved games after 24 hours and ignores malformed state', async ({ page }) => {
   await openGame(page);
   await page.locator('#draw-button').click();

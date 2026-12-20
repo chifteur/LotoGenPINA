@@ -11,7 +11,7 @@ const LANGUAGE_STORAGE_KEY = 'loto-language';
 const TOAST_DURATION_MS = 5000;
 const ANIMATION_DURATION_MS = 1500;
 const ALL_NUMBERS = Array.from({ length: 90 }, (_, index) => index + 1);
-const clockNow = () => performance.now();
+const clockNow = () => Date.now();
 
 const elements = {
   board: document.querySelector('#number-board'),
@@ -430,3 +430,10 @@ if (game.drawn.size > 0 && game.nextDrawAt > clockNow()) {
 }
 applyTranslations();
 render();
+
+window.addEventListener('focus', updateCooldown);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    updateCooldown();
+  }
+});
