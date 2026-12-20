@@ -79,6 +79,36 @@ export function createLotoGame({
     }
   }
 
+  function restore({ drawnNumbers, recentHistory, cooldownRemaining = 0, now = Date.now() }) {
+    const validNumbers = (numbers) => (
+      Array.isArray(numbers)
+      && numbers.every((number) => (
+        Number.isInteger(number)
+        && number >= MIN_NUMBER
+        && number <= MAX_NUMBER
+      ))
+      && new Set(numbers).size === numbers.length
+    );
+
+    if (
+      !validNumbers(drawnNumbers)
+      || !validNumbers(recentHistory)
+      || recentHistory.length > RECENT_LIMIT
+      || !recentHistory.every((number) => drawnNumbers.includes(number))
+      || !Number.isFinite(cooldownRemaining)
+      || cooldownRemaining < 0
+    ) {
+      throw new TypeError('Invalid lotto game state.');
+    }
+
+    const restoredDrawn = new Set(drawnNumbers);
+    bag = ALL_NUMBERS.filter((number) => !restoredDrawn.has(number));
+    drawn.clear();
+    restoredDrawn.forEach((number) => drawn.add(number));
+    history = [...recentHistory];
+    nextDrawAt = now + Math.min(cooldownRemaining, cooldownMs);
+  }
+
   reset();
 
   return {
@@ -100,6 +130,12 @@ export function createLotoGame({
       return nextDrawAt;
     },
     reset,
+    restore,
     shake,
   };
 }
+
+const ALL_NUMBERS = Array.from(
+  { length: MAX_NUMBER - MIN_NUMBER + 1 },
+  (_, index) => MIN_NUMBER + index,
+);

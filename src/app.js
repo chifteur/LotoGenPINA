@@ -1,6 +1,11 @@
 import { checkNumbers } from './checker.js';
-import { createLotoGame, DRAW_COOLDOWN_MS } from './game.js';
+import { createLotoGame } from './game.js';
 import { resolveLanguage, translate } from './i18n.js';
+import {
+  clearGameSnapshot,
+  loadGameSnapshot,
+  saveGameSnapshot,
+} from './persistence.js';
 
 const LANGUAGE_STORAGE_KEY = 'loto-language';
 const TOAST_DURATION_MS = 5000;
@@ -40,6 +45,7 @@ let animationTimer = null;
 let cooldownTimer = null;
 let cooldownBoundaryTimer = null;
 let visibleToastKey = null;
+restoreGame();
 
 function loadLanguage() {
   try {
@@ -55,6 +61,41 @@ function saveLanguage(locale) {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
   } catch (error) {
     console.warn('The selected language could not be saved.', error);
+  }
+}
+
+function persistGame() {
+  const cooldownRemaining = Math.max(0, game.nextDrawAt - clockNow());
+  try {
+    saveGameSnapshot(localStorage, game, Date.now(), cooldownRemaining);
+  } catch (error) {
+    console.warn('The current game could not be saved.', error);
+  }
+}
+
+function restoreGame() {
+  try {
+    const snapshot = loadGameSnapshot(localStorage);
+    if (!snapshot) return;
+
+    game.restore({
+      drawnNumbers: snapshot.drawn,
+      recentHistory: snapshot.history,
+      cooldownRemaining: Math.max(
+        0,
+        snapshot.cooldownRemaining - (Date.now() - snapshot.savedAt),
+      ),
+      now: clockNow(),
+    });
+    game.shake();
+  } catch (error) {
+    console.warn('The saved game is invalid and will be ignored.', error);
+    try {
+      clearGameSnapshot(localStorage);
+    } catch (clearError) {
+      console.warn('The invalid saved game could not be removed.', clearError);
+    }
+    game.reset();
   }
 }
 
@@ -281,6 +322,7 @@ function drawNumber() {
 
   render();
   animateLatest(result.number);
+  persistGame();
   startCooldownTimer();
   announce(t('drawnAnnouncement', {
     number: result.number,
@@ -316,6 +358,11 @@ function resetGame() {
   cooldownBoundaryTimer = null;
   hideToast();
   game.reset();
+  try {
+    clearGameSnapshot(localStorage);
+  } catch (error) {
+    console.warn('The saved game could not be cleared.', error);
+  }
   elements.checkerInput.value = '';
   render();
   announce(t('resetAnnouncement'));
@@ -331,6 +378,7 @@ function openResetDialog() {
 elements.drawButton.addEventListener('click', drawNumber);
 elements.shakeButton.addEventListener('click', () => {
   game.shake();
+  persistGame();
   showToast('bagShaken');
 });
 elements.resetButton.addEventListener('click', openResetDialog);
@@ -369,5 +417,8 @@ document.addEventListener('keydown', (event) => {
 }, true);
 
 buildBoard();
+if (game.drawn.size > 0 && game.nextDrawAt > clockNow()) {
+  startCooldownTimer();
+}
 applyTranslations();
 render();
