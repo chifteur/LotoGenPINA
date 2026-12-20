@@ -207,6 +207,10 @@ test('checker updates directly and validates input without changing the game', a
   await page.locator('#checker-input').fill(`${drawnNumber}, 45`);
   await expect(page.locator('.check-result')).toHaveCount(2);
   await expect(page.locator('.check-result.is-drawn strong')).toHaveText(drawnNumber);
+  await expect(page.locator('.check-result.is-drawn')).toHaveCSS(
+    'background-color',
+    'rgb(70, 111, 240)',
+  );
   await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
 
   await page.locator('#checker-input').fill(`${drawnNumber}, `);

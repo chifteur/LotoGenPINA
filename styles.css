@@ -440,10 +440,11 @@ h1 {
   align-content: center;
   gap: 2px;
   padding: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid #dfe4ec;
   border-radius: 11px;
   text-align: center;
-  background: #f7f8fb;
+  color: #343d4f;
+  background: #ffffff;
 }
 
 .check-result strong {
@@ -457,12 +458,14 @@ h1 {
 }
 
 .check-result.is-drawn {
-  border-color: rgba(70, 111, 240, 0.24);
-  background: #edf2ff;
+  border-color: #365dcf;
+  color: #ffffff;
+  background: #466ff0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
 }
 
 .check-result.is-drawn span {
-  color: var(--accent);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .board-panel {
