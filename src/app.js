@@ -328,12 +328,6 @@ function openResetDialog() {
   }
 }
 
-function isInteractiveTarget(target) {
-  return target instanceof Element && Boolean(target.closest(
-    'input, textarea, select, button, dialog, [contenteditable="true"]',
-  ));
-}
-
 elements.drawButton.addEventListener('click', drawNumber);
 elements.shakeButton.addEventListener('click', () => {
   game.shake();
@@ -366,14 +360,13 @@ document.addEventListener('keydown', (event) => {
     || event.metaKey
     || event.shiftKey
     || elements.resetDialog.open
-    || isInteractiveTarget(event.target)
   ) {
     return;
   }
 
   event.preventDefault();
   drawNumber();
-});
+}, true);
 
 buildBoard();
 applyTranslations();

@@ -100,17 +100,24 @@ test('rapid clicks draw one number and enforce the one-second cooldown', async (
   await expect(page.locator('#draw-button')).toBeEnabled();
 });
 
-test('Space draws once but not while a field has focus', async ({ page }) => {
+test('Space always draws regardless of focused page control', async ({ page }) => {
   await openGame(page);
 
-  await page.locator('body').press('Space');
+  await page.locator('#shake-button').focus();
+  await page.locator('#shake-button').press('Space');
   await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#toast')).toBeHidden();
   await page.clock.fastForward(1000);
   await page.locator('#checker-input').fill('12');
   await page.locator('#checker-input').press('Space');
 
-  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
-  await expect(page.locator('#checker-input')).toHaveValue('12 ');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+  await expect(page.locator('#checker-input')).toHaveValue('12');
+
+  await page.clock.fastForward(1000);
+  await page.locator('#language-select').focus();
+  await page.locator('#language-select').press('Space');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(3);
 });
 
 test('restarts the latest-number animation after rapid Space presses', async ({ page }) => {
