@@ -1,4 +1,50 @@
 const languages = {
+  en: {
+    pageTitle: 'Lotto — Draw Board',
+    eyebrow: 'Friendly number drawing',
+    title: 'A game of lotto',
+    intro: 'Draw the numbers, follow the board and check your cards at a glance.',
+    language: 'Language',
+    gameProgress: '{drawn} drawn out of 90',
+    remaining: '{remaining} remaining',
+    latestLabel: 'Latest number',
+    noNumber: 'Waiting for the first draw',
+    draw: 'Draw a number',
+    drawShortcut: 'or press Space',
+    cooldown: 'Next draw in {seconds}s',
+    shake: 'Shake the bag',
+    reset: 'Reset',
+    recent: 'Recent draws',
+    noRecent: 'No number drawn yet',
+    boardTitle: 'Board of 90 numbers',
+    boardDescription: 'Drawn numbers are marked and the latest draw is animated.',
+    notDrawnLegend: 'Not drawn',
+    drawnLegend: 'Drawn',
+    latestLegend: 'Latest draw',
+    checkerTitle: 'Check numbers',
+    checkerHelp: 'Enter numbers separated by commas.',
+    checkerPlaceholder: 'e.g. 4, 12, 36',
+    checkerErrorEmpty: 'Enter at least one number.',
+    checkerErrorEmptyToken: 'Check the commas: a number is missing.',
+    checkerErrorInvalid: 'Use whole numbers separated by commas only.',
+    checkerErrorRange: 'Every number must be between 1 and 90.',
+    checkerDrawn: 'Drawn',
+    checkerNotDrawn: 'Not drawn',
+    numberDrawn: 'Number {number}, drawn',
+    numberNotDrawn: 'Number {number}, not drawn',
+    drawnAnnouncement: 'Number {number} drawn. {remaining} number(s) remaining.',
+    allDrawn: 'All numbers have been drawn.',
+    bagShaken: 'The bag has been shaken.',
+    dismiss: 'Close',
+    resetTitle: 'Start a new game?',
+    resetDescription: 'All drawn numbers and the history will be cleared. This action cannot be undone.',
+    cancel: 'Cancel',
+    confirmReset: 'Clear everything',
+    resetAnnouncement: 'The game has been reset.',
+    checkResults: 'Check result',
+    shortcut: 'Space: draw a number',
+    logoAlt: 'Lotto game logo',
+  },
   fr: {
     pageTitle: 'Loto — Table de tirage',
     eyebrow: 'Tirage convivial',
@@ -142,12 +188,12 @@ const languages = {
 export const supportedLanguages = Object.freeze(Object.keys(languages));
 
 export function resolveLanguage(language) {
-  return supportedLanguages.includes(language) ? language : 'fr';
+  return supportedLanguages.includes(language) ? language : 'en';
 }
 
 export function translate(language, key, values = {}) {
   const locale = resolveLanguage(language);
-  const template = languages[locale][key] ?? languages.fr[key] ?? key;
+  const template = languages[locale][key] ?? languages.en[key] ?? key;
 
   return template.replace(/\{(\w+)\}/g, (match, name) => (
     Object.hasOwn(values, name) ? String(values[name]) : match
