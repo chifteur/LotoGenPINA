@@ -475,7 +475,8 @@ h1 {
 .number-cell {
   position: relative;
   display: grid;
-  aspect-ratio: 1.08;
+  height: clamp(52px, calc((100vh - 470px) / 9), 76px);
+  aspect-ratio: auto;
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.075);
   border-radius: 12px;
@@ -713,6 +714,223 @@ kbd {
 
   .legend {
     justify-content: start;
+  }
+}
+
+@media (max-height: 1300px) and (min-width: 768px) {
+  .page-shell {
+    width: min(1460px, calc(100% - 24px));
+    padding: 10px 0;
+  }
+
+  .site-header {
+    min-height: 42px;
+    padding-bottom: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 0.75rem;
+  }
+
+  .language-picker select {
+    min-height: 36px;
+  }
+
+  .intro {
+    align-items: center;
+    gap: 16px;
+    padding: 13px 2px 14px;
+  }
+
+  .eyebrow {
+    margin-bottom: 4px;
+    font-size: 0.65rem;
+  }
+
+  h1 {
+    margin-bottom: 4px;
+    font-size: clamp(2rem, 3.5vw, 2.8rem);
+  }
+
+  .intro-copy {
+    max-width: 720px;
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .progress-pill,
+  .remaining-pill {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
+
+  .game-layout {
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .control-panel,
+  .board-panel {
+    border-radius: 16px;
+  }
+
+  .latest-card {
+    padding: 10px 14px 11px;
+  }
+
+  .latest-card .section-label {
+    margin-bottom: 5px;
+    font-size: 0.68rem;
+  }
+
+  .latest-number {
+    width: 76px;
+    height: 76px;
+    margin: 6px auto 7px;
+    font-size: 2.65rem;
+  }
+
+  .latest-caption {
+    font-size: 0.72rem;
+  }
+
+  .draw-controls,
+  .recent-section,
+  .checker {
+    padding: 10px 12px;
+  }
+
+  .button {
+    min-height: 38px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+  }
+
+  .shortcut-hint {
+    margin: 4px 0 7px;
+    font-size: 0.68rem;
+  }
+
+  .recent-section h2 {
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+  }
+
+  .recent-list {
+    gap: 6px;
+  }
+
+  .recent-list li {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 0.86rem;
+  }
+
+  .empty-state {
+    font-size: 0.7rem;
+  }
+
+  .checker-help {
+    margin-bottom: 6px;
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+
+  .checker .section-label {
+    margin-bottom: 3px;
+    font-size: 0.66rem;
+  }
+
+  .checker input {
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 0.78rem;
+  }
+
+  .field-error {
+    min-height: 14px;
+    margin-top: 3px;
+    font-size: 0.65rem;
+  }
+
+  .check-results {
+    gap: 5px;
+    max-height: 94px;
+    margin-top: 4px;
+    overflow-y: auto;
+    padding-right: 3px;
+  }
+
+  .check-result {
+    min-height: 42px;
+    padding: 5px;
+  }
+
+  .check-result strong {
+    font-size: 0.88rem;
+  }
+
+  .check-result span {
+    font-size: 0.56rem;
+  }
+
+  .board-panel {
+    padding: 12px;
+  }
+
+  .board-header {
+    min-height: 43px;
+    margin-bottom: 7px;
+  }
+
+  .board-header .section-label {
+    margin-bottom: 2px;
+    font-size: 0.66rem;
+  }
+
+  .board-header p:not(.section-label) {
+    margin-bottom: 0;
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+
+  .legend {
+    gap: 8px;
+    font-size: 0.63rem;
+  }
+
+  .number-board {
+    gap: 5px;
+  }
+
+  .number-cell {
+    height: clamp(39px, 5.5vh, 48px);
+    aspect-ratio: auto;
+    border-radius: 8px;
+    font-size: clamp(0.9rem, 1.4vw, 1.2rem);
+  }
+
+  .number-cell.is-drawn::after {
+    right: 5px;
+    bottom: 3px;
+    font-size: 0.5rem;
+  }
+
+  .keyboard-note {
+    margin-top: 8px;
+    font-size: 0.65rem;
+  }
+
+  kbd {
+    min-height: 23px;
+    padding: 0 7px;
+    font-size: 0.6rem;
   }
 }
 

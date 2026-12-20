@@ -24,20 +24,42 @@ test('renders 90 available numbers with no failed production assets', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('keeps the tablet layout within the viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 1180 });
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 1920, height: 1301 },
+]) {
+  test(`fits the complete application at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  await page.setViewportSize(viewport);
   await openGame(page);
 
   await expect(page.locator('#number-board')).toBeVisible();
+  await expect(page.locator('#checker-input')).toBeVisible();
   const dimensions = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    documentWidth: document.documentElement.scrollWidth,
+    documentHeight: document.documentElement.scrollHeight,
+    bodyWidth: document.body.scrollWidth,
+    bodyHeight: document.body.scrollHeight,
     boardWidth: document.querySelector('#number-board').getBoundingClientRect().width,
   }));
 
-  expect(dimensions.document).toBe(dimensions.viewport);
+  expect(dimensions.documentWidth).toBe(dimensions.viewportWidth);
+  expect(dimensions.bodyWidth).toBe(dimensions.viewportWidth);
+  expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
+  expect(dimensions.bodyHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
   expect(dimensions.boardWidth).toBeGreaterThan(400);
-});
+
+  await page.locator('#draw-button').click();
+  await page.locator('#checker-input').fill('1, 2, 3, 4, 5, 6, 7, 8, 9');
+  await expect(page.locator('.check-result')).toHaveCount(9);
+
+  const populatedHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(populatedHeight).toBeLessThanOrEqual(viewport.height);
+  });
+}
 
 test('rapid clicks draw one number and enforce the one-second cooldown', async ({ page }) => {
   await openGame(page);
