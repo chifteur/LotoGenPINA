@@ -6,6 +6,7 @@ const LANGUAGE_STORAGE_KEY = 'loto-language';
 const TOAST_DURATION_MS = 5000;
 const ANIMATION_DURATION_MS = 1500;
 const ALL_NUMBERS = Array.from({ length: 90 }, (_, index) => index + 1);
+const clockNow = () => performance.now();
 
 const elements = {
   board: document.querySelector('#number-board'),
@@ -36,6 +37,7 @@ let language = loadLanguage();
 let toastTimer = null;
 let animationTimer = null;
 let cooldownTimer = null;
+let cooldownBoundaryTimer = null;
 let visibleToastKey = null;
 
 function loadLanguage() {
@@ -80,6 +82,10 @@ function applyTranslations() {
 
   document.querySelectorAll('[data-i18n]').forEach((element) => {
     element.textContent = t(element.dataset.i18n);
+  });
+
+  document.querySelectorAll('[data-i18n-aria]').forEach((element) => {
+    element.setAttribute('aria-label', t(element.dataset.i18nAria));
   });
 
   elements.checkerInput.placeholder = t('checkerPlaceholder');
@@ -136,7 +142,7 @@ function renderRecent() {
   }
 }
 
-function renderDrawControl(now = Date.now()) {
+function renderDrawControl(now = clockNow()) {
   if (game.remaining === 0) {
     elements.drawButton.disabled = true;
     elements.drawButton.querySelector('[data-i18n]').textContent = t('allDrawn');
@@ -234,20 +240,27 @@ function animateLatest(number) {
 
 function updateCooldown() {
   renderDrawControl();
-  if (game.nextDrawAt <= Date.now() && cooldownTimer !== null) {
+  if (game.nextDrawAt <= clockNow() && cooldownTimer !== null) {
     window.clearInterval(cooldownTimer);
+    window.clearTimeout(cooldownBoundaryTimer);
     cooldownTimer = null;
+    cooldownBoundaryTimer = null;
   }
 }
 
 function startCooldownTimer() {
   window.clearInterval(cooldownTimer);
+  window.clearTimeout(cooldownBoundaryTimer);
   cooldownTimer = window.setInterval(updateCooldown, 50);
+  cooldownBoundaryTimer = window.setTimeout(
+    updateCooldown,
+    Math.max(0, game.nextDrawAt - clockNow()),
+  );
   updateCooldown();
 }
 
 function drawNumber() {
-  const result = game.draw();
+  const result = game.draw(clockNow());
   renderDrawControl();
 
   if (result.status === 'cooldown') {
@@ -286,8 +299,10 @@ function showToast(key) {
 function resetGame() {
   window.clearTimeout(animationTimer);
   window.clearInterval(cooldownTimer);
+  window.clearTimeout(cooldownBoundaryTimer);
   animationTimer = null;
   cooldownTimer = null;
+  cooldownBoundaryTimer = null;
   hideToast();
   game.reset();
   elements.checkerInput.value = '';
