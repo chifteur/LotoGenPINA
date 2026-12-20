@@ -1,34 +1,156 @@
-<!DOCTYPE html>
-<html lang="fr">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bienvenue</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      text-align: center;
-      padding: 50px;
-      background-color: #f0f8ff;
-    }
-    a {
-      text-decoration: none;
-      color: white;
-      background-color: #007bff;
-      padding: 10px 20px;
-      border-radius: 5px;
-      font-size: 18px;
-      display: inline-block;
-      margin-top: 20px;
-    }
-    a:hover {
-      background-color: #0056b3;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="A modern, dependency-free number drawing board for a family lotto game.">
+  <title>Lotto — Draw Board</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
 </head>
 <body>
-  <h1>Bienvenue sur mon projet GitHub</h1>
-  <p>Cliquez sur le lien ci-dessous pour accéder à l'application :</p>
-  <a href="LotoGenerator.html" target="_blank">Lancer l'application Loto</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Lotto">
+        <span class="brand-mark" aria-hidden="true">
+          <span>90</span>
+        </span>
+        <span>Lotto</span>
+      </a>
+
+      <label class="language-picker">
+        <span data-i18n="language">Language</span>
+        <select id="language-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+          <option value="it">Italiano</option>
+        </select>
+      </label>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow" data-i18n="eyebrow">Friendly number drawing</p>
+          <h1 id="page-title" data-i18n="title">A game of lotto</h1>
+          <p class="intro-copy" data-i18n="intro">
+            Draw the numbers, follow the board and check your cards at a glance.
+          </p>
+        </div>
+        <div class="progress-summary" aria-label="Game progress">
+          <span class="progress-pill" id="progress-label">0 drawn out of 90</span>
+          <span class="remaining-pill" id="remaining-label">90 remaining</span>
+        </div>
+      </section>
+
+      <div class="game-layout">
+        <aside class="control-panel" aria-label="Game controls">
+          <section class="latest-card" aria-labelledby="latest-heading">
+            <p class="section-label" id="latest-heading" data-i18n="latestLabel">Latest number</p>
+            <div class="latest-number" id="latest-number" aria-live="polite">—</div>
+            <p class="latest-caption" id="latest-caption" data-i18n="noNumber">
+              Waiting for the first draw
+            </p>
+          </section>
+
+          <section class="draw-controls" aria-label="Draw controls">
+            <button class="button button-primary" id="draw-button" type="button">
+              <span class="button-icon" aria-hidden="true">＋</span>
+              <span data-i18n="draw">Draw a number</span>
+            </button>
+            <p class="shortcut-hint" data-i18n="drawShortcut">or press Space</p>
+            <div class="secondary-actions">
+              <button class="button button-secondary" id="shake-button" type="button">
+                <span aria-hidden="true">⟳</span>
+                <span data-i18n="shake">Shake the bag</span>
+              </button>
+              <button class="button button-quiet" id="reset-button" type="button">
+                <span aria-hidden="true">↺</span>
+                <span data-i18n="reset">Reset</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="recent-section" aria-labelledby="recent-title">
+            <h2 id="recent-title" data-i18n="recent">Recent draws</h2>
+            <ol class="recent-list" id="recent-list"></ol>
+            <p class="empty-state" id="recent-empty" data-i18n="noRecent">No number drawn yet</p>
+          </section>
+
+          <section class="checker" aria-labelledby="checker-title">
+            <div class="section-heading">
+              <div>
+                <p class="section-label" data-i18n="checkerTitle">Check numbers</p>
+                <p class="checker-help" id="checker-help" data-i18n="checkerHelp">
+                  Enter numbers separated by commas.
+                </p>
+              </div>
+            </div>
+            <form id="checker-form" novalidate>
+              <label class="sr-only" for="checker-input" data-i18n="checkerTitle">Check numbers</label>
+              <input
+                id="checker-input"
+                name="numbers"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                aria-describedby="checker-help checker-error"
+                placeholder="e.g. 4, 12, 36"
+              >
+              <p class="field-error" id="checker-error" role="alert"></p>
+              <div class="check-results" id="check-results"></div>
+            </form>
+          </section>
+        </aside>
+
+        <section class="board-panel" aria-labelledby="board-title">
+          <header class="board-header">
+            <div>
+              <p class="section-label" id="board-title" data-i18n="boardTitle">Board of 90 numbers</p>
+              <p data-i18n="boardDescription">
+                Drawn numbers are marked and the latest draw is animated.
+              </p>
+            </div>
+            <div class="legend" aria-label="Number states">
+              <span><i class="legend-swatch neutral"></i><span data-i18n="notDrawnLegend">Not drawn</span></span>
+              <span><i class="legend-swatch drawn"></i><span data-i18n="drawnLegend">Drawn</span></span>
+              <span><i class="legend-swatch latest"></i><span data-i18n="latestLegend">Latest draw</span></span>
+            </div>
+          </header>
+          <ol class="number-board" id="number-board" aria-labelledby="board-title"></ol>
+          <p class="keyboard-note">
+            <kbd>Space</kbd>
+            <span id="keyboard-note" data-i18n="shortcut">Space: draw a number</span>
+          </p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-mark" aria-hidden="true">✓</span>
+    <span id="toast-message"></span>
+    <button id="toast-close" type="button" aria-label="Close">×</button>
+  </div>
+
+  <dialog class="reset-dialog" id="reset-dialog" aria-labelledby="reset-dialog-title">
+    <form method="dialog">
+      <div class="dialog-icon" aria-hidden="true">↺</div>
+      <h2 id="reset-dialog-title" data-i18n="resetTitle">Start a new game?</h2>
+      <p data-i18n="resetDescription">
+        All drawn numbers and the history will be cleared. This action cannot be undone.
+      </p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" value="cancel" data-i18n="cancel">Cancel</button>
+        <button class="button button-danger" id="confirm-reset" value="confirm" data-i18n="confirmReset">
+          Clear everything
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

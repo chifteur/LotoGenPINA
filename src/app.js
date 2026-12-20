@@ -1,0 +1,354 @@
+import { checkNumbers } from './checker.js';
+import { createLotoGame, DRAW_COOLDOWN_MS } from './game.js';
+import { resolveLanguage, translate } from './i18n.js';
+
+const LANGUAGE_STORAGE_KEY = 'loto-language';
+const TOAST_DURATION_MS = 5000;
+const ANIMATION_DURATION_MS = 1500;
+const ALL_NUMBERS = Array.from({ length: 90 }, (_, index) => index + 1);
+
+const elements = {
+  board: document.querySelector('#number-board'),
+  drawButton: document.querySelector('#draw-button'),
+  shakeButton: document.querySelector('#shake-button'),
+  resetButton: document.querySelector('#reset-button'),
+  latestNumber: document.querySelector('#latest-number'),
+  latestCaption: document.querySelector('#latest-caption'),
+  progress: document.querySelector('#progress-label'),
+  remaining: document.querySelector('#remaining-label'),
+  recentList: document.querySelector('#recent-list'),
+  recentEmpty: document.querySelector('#recent-empty'),
+  checkerForm: document.querySelector('#checker-form'),
+  checkerInput: document.querySelector('#checker-input'),
+  checkerError: document.querySelector('#checker-error'),
+  checkResults: document.querySelector('#check-results'),
+  languageSelect: document.querySelector('#language-select'),
+  toast: document.querySelector('#toast'),
+  toastMessage: document.querySelector('#toast-message'),
+  toastClose: document.querySelector('#toast-close'),
+  resetDialog: document.querySelector('#reset-dialog'),
+  confirmReset: document.querySelector('#confirm-reset'),
+  announcer: document.querySelector('#announcer'),
+};
+
+const game = createLotoGame();
+let language = loadLanguage();
+let toastTimer = null;
+let animationTimer = null;
+let cooldownTimer = null;
+let visibleToastKey = null;
+
+function loadLanguage() {
+  try {
+    return resolveLanguage(localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  } catch (error) {
+    console.warn('The saved language could not be read.', error);
+    return 'en';
+  }
+}
+
+function saveLanguage(locale) {
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
+  } catch (error) {
+    console.warn('The selected language could not be saved.', error);
+  }
+}
+
+function t(key, values) {
+  return translate(language, key, values);
+}
+
+function buildBoard() {
+  const fragment = document.createDocumentFragment();
+
+  for (const number of ALL_NUMBERS) {
+    const cell = document.createElement('li');
+    cell.className = 'number-cell';
+    cell.dataset.number = String(number);
+    cell.textContent = number;
+    fragment.append(cell);
+  }
+
+  elements.board.replaceChildren(fragment);
+}
+
+function applyTranslations() {
+  document.documentElement.lang = language;
+  document.title = t('pageTitle');
+  elements.languageSelect.value = language;
+
+  document.querySelectorAll('[data-i18n]').forEach((element) => {
+    element.textContent = t(element.dataset.i18n);
+  });
+
+  elements.checkerInput.placeholder = t('checkerPlaceholder');
+  elements.checkerInput.setAttribute('aria-label', t('checkerTitle'));
+  elements.languageSelect.setAttribute('aria-label', t('language'));
+  elements.toastClose.setAttribute('aria-label', t('dismiss'));
+
+  if (visibleToastKey) {
+    elements.toastMessage.textContent = t(visibleToastKey);
+  }
+}
+
+function renderBoard() {
+  const drawn = game.drawn;
+  const latest = game.latest;
+
+  elements.board.querySelectorAll('.number-cell').forEach((cell) => {
+    const number = Number(cell.dataset.number);
+    const isDrawn = drawn.has(number);
+    const isLatest = number === latest;
+
+    cell.classList.toggle('is-drawn', isDrawn);
+    cell.classList.toggle('is-latest', isLatest);
+    cell.setAttribute('aria-label', t(
+      isDrawn ? 'numberDrawn' : 'numberNotDrawn',
+      { number },
+    ));
+  });
+}
+
+function renderSummary() {
+  const drawnCount = game.drawn.size;
+  elements.progress.textContent = t('gameProgress', { drawn: drawnCount });
+  elements.remaining.textContent = t('remaining', { remaining: game.remaining });
+}
+
+function renderLatest() {
+  const latest = game.latest;
+  elements.latestNumber.textContent = latest ?? '—';
+  elements.latestCaption.textContent = latest === null
+    ? t('noNumber')
+    : t('drawnLegend');
+}
+
+function renderRecent() {
+  elements.recentList.replaceChildren();
+  elements.recentEmpty.hidden = game.history.length > 0;
+
+  for (const number of game.history) {
+    const item = document.createElement('li');
+    item.textContent = number;
+    item.setAttribute('aria-label', t('numberDrawn', { number }));
+    elements.recentList.append(item);
+  }
+}
+
+function renderDrawControl(now = Date.now()) {
+  if (game.remaining === 0) {
+    elements.drawButton.disabled = true;
+    elements.drawButton.querySelector('[data-i18n]').textContent = t('allDrawn');
+    return;
+  }
+
+  const retryIn = Math.max(0, game.nextDrawAt - now);
+  elements.drawButton.disabled = retryIn > 0;
+
+  const label = elements.drawButton.querySelector('[data-i18n]');
+  label.textContent = retryIn > 0
+    ? t('cooldown', { seconds: Math.ceil(retryIn / 1000) })
+    : t('draw');
+}
+
+function renderChecker() {
+  const input = elements.checkerInput.value;
+  elements.checkResults.replaceChildren();
+  elements.checkerError.textContent = '';
+  elements.checkerInput.removeAttribute('aria-invalid');
+
+  if (input.trim() === '') {
+    return;
+  }
+
+  const result = checkNumbers(input, game.drawn);
+  if (result.error) {
+    const errorKeys = {
+      empty: 'checkerErrorEmpty',
+      emptyToken: 'checkerErrorEmptyToken',
+      invalid: 'checkerErrorInvalid',
+      range: 'checkerErrorRange',
+    };
+    elements.checkerError.textContent = t(errorKeys[result.error]);
+    elements.checkerInput.setAttribute('aria-invalid', 'true');
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const item of result.results) {
+    const card = document.createElement('div');
+    const status = item.drawn ? 'checkerDrawn' : 'checkerNotDrawn';
+    card.className = `check-result${item.drawn ? ' is-drawn' : ''}`;
+
+    const number = document.createElement('strong');
+    number.textContent = item.number;
+
+    const label = document.createElement('span');
+    label.textContent = t(status);
+
+    card.setAttribute('aria-label', t(
+      item.drawn ? 'numberDrawn' : 'numberNotDrawn',
+      { number: item.number },
+    ));
+    card.append(number, label);
+    fragment.append(card);
+  }
+
+  elements.checkResults.setAttribute('aria-label', t('checkResults'));
+  elements.checkResults.append(fragment);
+}
+
+function render() {
+  renderBoard();
+  renderSummary();
+  renderLatest();
+  renderRecent();
+  renderDrawControl();
+  renderChecker();
+}
+
+function announce(message) {
+  elements.announcer.textContent = '';
+  requestAnimationFrame(() => {
+    elements.announcer.textContent = message;
+  });
+}
+
+function animateLatest(number) {
+  const cell = elements.board.querySelector(`[data-number="${number}"]`);
+  elements.latestNumber.classList.remove('new-number');
+  cell?.classList.remove('animate-draw');
+
+  requestAnimationFrame(() => {
+    elements.latestNumber.classList.add('new-number');
+    cell?.classList.add('animate-draw');
+  });
+
+  clearTimeout(animationTimer);
+  animationTimer = window.setTimeout(() => {
+    elements.latestNumber.classList.remove('new-number');
+    cell?.classList.remove('animate-draw');
+  }, ANIMATION_DURATION_MS);
+}
+
+function updateCooldown() {
+  renderDrawControl();
+  if (game.nextDrawAt <= Date.now() && cooldownTimer !== null) {
+    window.clearInterval(cooldownTimer);
+    cooldownTimer = null;
+  }
+}
+
+function startCooldownTimer() {
+  window.clearInterval(cooldownTimer);
+  cooldownTimer = window.setInterval(updateCooldown, 50);
+  updateCooldown();
+}
+
+function drawNumber() {
+  const result = game.draw();
+  renderDrawControl();
+
+  if (result.status === 'cooldown') {
+    return;
+  }
+
+  if (result.status === 'complete') {
+    announce(t('allDrawn'));
+    return;
+  }
+
+  render();
+  animateLatest(result.number);
+  startCooldownTimer();
+  announce(t('drawnAnnouncement', {
+    number: result.number,
+    remaining: game.remaining,
+  }));
+}
+
+function hideToast() {
+  window.clearTimeout(toastTimer);
+  toastTimer = null;
+  visibleToastKey = null;
+  elements.toast.hidden = true;
+}
+
+function showToast(key) {
+  window.clearTimeout(toastTimer);
+  visibleToastKey = key;
+  elements.toastMessage.textContent = t(key);
+  elements.toast.hidden = false;
+  toastTimer = window.setTimeout(hideToast, TOAST_DURATION_MS);
+}
+
+function resetGame() {
+  window.clearTimeout(animationTimer);
+  window.clearInterval(cooldownTimer);
+  animationTimer = null;
+  cooldownTimer = null;
+  hideToast();
+  game.reset();
+  elements.checkerInput.value = '';
+  render();
+  announce(t('resetAnnouncement'));
+}
+
+function openResetDialog() {
+  if (!elements.resetDialog.open) {
+    elements.resetDialog.showModal();
+    elements.resetDialog.querySelector('[value="cancel"]').focus();
+  }
+}
+
+function isInteractiveTarget(target) {
+  return target instanceof Element && Boolean(target.closest(
+    'input, textarea, select, button, dialog, [contenteditable="true"]',
+  ));
+}
+
+elements.drawButton.addEventListener('click', drawNumber);
+elements.shakeButton.addEventListener('click', () => {
+  game.shake();
+  showToast('bagShaken');
+});
+elements.resetButton.addEventListener('click', openResetDialog);
+elements.confirmReset.addEventListener('click', resetGame);
+elements.toastClose.addEventListener('click', hideToast);
+elements.checkerInput.addEventListener('input', renderChecker);
+elements.checkerForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  renderChecker();
+});
+elements.languageSelect.addEventListener('change', (event) => {
+  language = resolveLanguage(event.target.value);
+  saveLanguage(language);
+  applyTranslations();
+  render();
+});
+elements.resetDialog.addEventListener('close', () => {
+  elements.resetButton.focus();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (
+    event.code !== 'Space'
+    || event.repeat
+    || event.altKey
+    || event.ctrlKey
+    || event.metaKey
+    || event.shiftKey
+    || elements.resetDialog.open
+    || isInteractiveTarget(event.target)
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  drawNumber();
+});
+
+buildBoard();
+applyTranslations();
+render();
