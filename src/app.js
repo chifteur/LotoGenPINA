@@ -223,15 +223,21 @@ function announce(message) {
 
 function animateLatest(number) {
   const cell = elements.board.querySelector(`[data-number="${number}"]`);
+  window.clearTimeout(animationTimer);
   elements.latestNumber.classList.remove('new-number');
-  cell?.classList.remove('animate-draw');
-
-  requestAnimationFrame(() => {
-    elements.latestNumber.classList.add('new-number');
-    cell?.classList.add('animate-draw');
+  elements.board.querySelectorAll('.animate-draw').forEach((animatedCell) => {
+    animatedCell.classList.remove('animate-draw');
   });
 
-  clearTimeout(animationTimer);
+  // Force the browser to commit the removed animation state before restarting it.
+  void elements.latestNumber.offsetWidth;
+  if (cell) {
+    void cell.offsetWidth;
+  }
+
+  elements.latestNumber.classList.add('new-number');
+  cell?.classList.add('animate-draw');
+
   animationTimer = window.setTimeout(() => {
     elements.latestNumber.classList.remove('new-number');
     cell?.classList.remove('animate-draw');

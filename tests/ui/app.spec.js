@@ -113,6 +113,41 @@ test('Space draws once but not while a field has focus', async ({ page }) => {
   await expect(page.locator('#checker-input')).toHaveValue('12 ');
 });
 
+test('restarts the latest-number animation after rapid Space presses', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('body').press('Space');
+  await page.clock.runFor(20);
+  const firstNumber = await page.locator('#latest-number').textContent();
+
+  for (let press = 0; press < 3; press += 1) {
+    await page.locator('body').press('Space');
+  }
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await page.clock.fastForward(980);
+  await page.locator('body').press('Space');
+  await page.clock.runFor(20);
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+  await expect(page.locator('#latest-number')).not.toHaveText(firstNumber);
+  await expect(page.locator('#latest-number')).toHaveClass(/new-number/);
+  await expect(page.locator('.number-cell.animate-draw')).toHaveCount(1);
+
+  const animationState = await page.locator('#latest-number').evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    return {
+      count: element.getAnimations().length,
+      playState: animation?.playState,
+      currentTime: Number(animation?.currentTime ?? -1),
+    };
+  });
+
+  expect(animationState.count).toBeGreaterThan(0);
+  expect(animationState.playState).toBe('running');
+  expect(animationState.currentTime).toBeLessThan(250);
+});
+
 test('reset requires confirmation and preserves the game when cancelled', async ({ page }) => {
   await openGame(page);
   await page.locator('#draw-button').click();
