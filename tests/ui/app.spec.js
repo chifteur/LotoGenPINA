@@ -1,0 +1,304 @@
+import { expect, test } from '@playwright/test';
+
+async function openGame(page) {
+  const start = new Date('2026-01-01T12:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+}
+
+test('renders 90 available numbers with no failed production assets', async ({ page }) => {
+  const errors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('requestfailed', (request) => errors.push(request.url()));
+
+  await openGame(page);
+
+  await expect(page.locator('.number-cell')).toHaveCount(90);
+  await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
+  await expect(page.locator('#latest-number')).toHaveText('—');
+  expect(errors).toEqual([]);
+});
+
+for (const viewport of [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 1920, height: 1300 },
+  { width: 1920, height: 1301 },
+]) {
+  test(`fits the complete application at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  await page.setViewportSize(viewport);
+  await openGame(page);
+
+  await expect(page.locator('#number-board')).toBeVisible();
+  await expect(page.locator('#checker-input')).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    documentWidth: document.documentElement.scrollWidth,
+    documentHeight: document.documentElement.scrollHeight,
+    bodyWidth: document.body.scrollWidth,
+    bodyHeight: document.body.scrollHeight,
+    boardWidth: document.querySelector('#number-board').getBoundingClientRect().width,
+  }));
+
+  expect(dimensions.documentWidth).toBe(dimensions.viewportWidth);
+  expect(dimensions.bodyWidth).toBe(dimensions.viewportWidth);
+  expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
+  expect(dimensions.bodyHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
+  expect(dimensions.boardWidth).toBeGreaterThan(400);
+
+  if (viewport.height >= 900) {
+    const boardUse = await page.evaluate(() => {
+      const board = document.querySelector('.board-panel').getBoundingClientRect();
+      const cell = document.querySelector('.number-cell').getBoundingClientRect();
+      return {
+        bottom: board.bottom,
+        cellHeight: cell.height,
+        cellWidth: cell.width,
+      };
+    });
+
+    expect(boardUse.bottom).toBeGreaterThan(viewport.height * 0.75);
+    expect(boardUse.cellHeight).toBeGreaterThanOrEqual(
+      viewport.height >= 1080 ? 70 : 52,
+    );
+    expect(boardUse.cellWidth / boardUse.cellHeight).toBeLessThan(2);
+  }
+
+  await page.locator('#draw-button').click();
+  await page.locator('#checker-input').fill('1, 2, 3, 4, 5, 6, 7, 8, 9');
+  await expect(page.locator('.check-result')).toHaveCount(9);
+
+  const populatedHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(populatedHeight).toBeLessThanOrEqual(viewport.height);
+  });
+}
+
+test('rapid clicks draw one number and enforce the one-second cooldown', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('#draw-button').evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await page.clock.runFor(20);
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('.number-cell.animate-draw')).toHaveCount(1);
+  await expect(page.locator('#latest-number')).toHaveClass(/new-number/);
+  await expect(page.locator('#draw-button')).toBeDisabled();
+  await expect(page.locator('#remaining-label')).toHaveText('89 remaining');
+  await page.clock.fastForward(979);
+  await expect(page.locator('#draw-button')).toBeDisabled();
+  await page.clock.fastForward(1);
+  await expect(page.locator('#draw-button')).toBeEnabled();
+});
+
+test('Space always draws regardless of focused page control', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('#shake-button').focus();
+  await page.locator('#shake-button').press('Space');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#toast')).toBeHidden();
+  await page.clock.fastForward(1000);
+  await page.locator('#checker-input').fill('12');
+  await page.locator('#checker-input').press('Space');
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+  await expect(page.locator('#checker-input')).toHaveValue('12');
+
+  await page.clock.fastForward(1000);
+  await page.locator('#language-select').focus();
+  await page.locator('#language-select').press('Space');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(3);
+});
+
+test('restarts the latest-number animation after rapid Space presses', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('body').press('Space');
+  await page.clock.runFor(20);
+  const firstNumber = await page.locator('#latest-number').textContent();
+
+  for (let press = 0; press < 3; press += 1) {
+    await page.locator('body').press('Space');
+  }
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await page.clock.fastForward(980);
+  await page.locator('body').press('Space');
+  await page.clock.runFor(20);
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+  await expect(page.locator('#latest-number')).not.toHaveText(firstNumber);
+  await expect(page.locator('#latest-number')).toHaveClass(/new-number/);
+  await expect(page.locator('.number-cell.animate-draw')).toHaveCount(1);
+
+  const animationState = await page.locator('#latest-number').evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    return {
+      count: element.getAnimations().length,
+      playState: animation?.playState,
+    };
+  });
+
+  expect(animationState.count).toBeGreaterThan(0);
+  expect(animationState.playState).toBe('running');
+});
+
+test('reset requires confirmation and preserves the game when cancelled', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  await page.locator('#reset-button').click();
+
+  await expect(page.locator('#reset-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+
+  await page.locator('#reset-button').click();
+  await page.getByRole('button', { name: 'Clear everything' }).click();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+  await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
+  await expect(page.locator('#latest-number')).toHaveText('—');
+});
+
+test('shake toast disappears after five seconds and can be translated', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('#shake-button').click();
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast-message')).toHaveText('The bag has been shaken.');
+  await expect(page.locator('#toast-progress')).toHaveClass(/is-running/);
+  const progressAnimation = await page.locator('#toast-progress').evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    return {
+      count: element.getAnimations().length,
+      duration: getComputedStyle(element).animationDuration,
+      playState: animation?.playState,
+    };
+  });
+  expect(progressAnimation).toEqual({
+    count: 1,
+    duration: '5s',
+    playState: 'running',
+  });
+  await page.clock.fastForward(4999);
+  await expect(page.locator('#toast')).toBeVisible();
+  await page.clock.fastForward(1);
+  await expect(page.locator('#toast')).toBeHidden();
+});
+
+test('checker updates directly and validates input without changing the game', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  const drawnNumber = await page.locator('.number-cell.is-drawn').textContent();
+
+  await page.locator('#checker-input').fill(`${drawnNumber}, 91`);
+  await expect(page.locator('#checker-input')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#checker-error')).toContainText('between 1 and 90');
+
+  await page.locator('#checker-input').fill(`${drawnNumber}, 45`);
+  await expect(page.locator('.check-result')).toHaveCount(2);
+  await expect(page.locator('.check-result.is-drawn strong')).toHaveText(drawnNumber);
+  await expect(page.locator('.check-result.is-drawn')).toHaveCSS(
+    'background-color',
+    'rgb(70, 111, 240)',
+  );
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+
+  await page.locator('#checker-input').fill(`${drawnNumber}, `);
+  await expect(page.locator('.check-result')).toHaveCount(1);
+  await expect(page.locator('#checker-error')).toBeEmpty();
+  await expect(page.locator('#clear-checker')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear numbers' }).click();
+  await expect(page.locator('#checker-input')).toHaveValue('');
+  await expect(page.locator('.check-result')).toHaveCount(0);
+});
+
+test('language selector translates the interface and persists across reloads', async ({ page }) => {
+  await openGame(page);
+
+  await page.locator('#language-select').selectOption('fr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.getByRole('button', { name: 'Tirer un numéro' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await page.locator('#language-select').selectOption('de');
+  await expect(page.locator('#draw-button')).toContainText('Zahl ziehen');
+  await page.locator('#language-select').selectOption('it');
+  await expect(page.locator('#draw-button')).toContainText('Estrai un numero');
+});
+
+test('restores an active game after reload and reset clears the saved game', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  const latest = await page.locator('#latest-number').textContent();
+
+  await page.reload();
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#latest-number')).toHaveText(latest);
+  await expect(page.locator('#remaining-label')).toHaveText('89 remaining');
+  await expect(page.locator('#draw-button')).toBeDisabled();
+  await page.clock.fastForward(1000);
+  await expect(page.locator('#draw-button')).toBeEnabled();
+
+  await page.locator('#reset-button').click();
+  await page.getByRole('button', { name: 'Clear everything' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+});
+
+test('expired restored cooldown never leaves drawing disabled', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  await expect(page.locator('#draw-button')).toBeDisabled();
+
+  await page.clock.fastForward(1500);
+  await page.reload();
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#draw-button')).toBeEnabled();
+  await page.locator('#draw-button').click();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+});
+
+test('resynchronizes an active cooldown when the tab regains visibility', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  await page.clock.fastForward(1000);
+
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('#draw-button')).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.locator('body').press('Space');
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+});
+
+test('expires saved games after 24 hours and ignores malformed state', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+
+  await page.evaluate(() => {
+    const snapshot = JSON.parse(localStorage.getItem('loto-game'));
+    snapshot.savedAt = Date.now() - (24 * 60 * 60 * 1000);
+    localStorage.setItem('loto-game', JSON.stringify(snapshot));
+  });
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
+
+  await page.evaluate(() => localStorage.setItem('loto-game', '{broken'));
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+  await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
+});

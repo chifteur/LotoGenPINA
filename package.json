@@ -1,0 +1,26 @@
+{
+  "name": "lotogenpina",
+  "version": "1.0.0",
+  "description": "A modern dependency-free lotto number drawing board for GitHub Pages.",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "test:ui": "playwright test",
+    "serve": "node tests/serve.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chifteur/LotoGenPINA.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/chifteur/LotoGenPINA/issues"
+  },
+  "homepage": "https://github.com/chifteur/LotoGenPINA#readme",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
