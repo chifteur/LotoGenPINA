@@ -93,11 +93,14 @@ test('rapid clicks draw one number and enforce the one-second cooldown', async (
   await expect(page.locator('.number-cell.animate-draw')).toHaveCount(1);
   await expect(page.locator('#latest-number')).toHaveClass(/new-number/);
   await expect(page.locator('#draw-button')).toBeDisabled();
+  await expect(page.locator('#draw-button')).toHaveClass(/is-cooling-down/);
+  await expect(page.locator('#draw-progress')).toHaveCSS('animation-duration', '1s');
   await expect(page.locator('#remaining-label')).toHaveText('89 remaining');
   await page.clock.fastForward(979);
   await expect(page.locator('#draw-button')).toBeDisabled();
   await page.clock.fastForward(1);
   await expect(page.locator('#draw-button')).toBeEnabled();
+  await expect(page.locator('#draw-button')).not.toHaveClass(/is-cooling-down/);
 });
 
 test('Space always draws regardless of focused page control', async ({ page }) => {

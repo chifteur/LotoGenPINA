@@ -266,7 +266,9 @@ h1 {
 }
 
 .button-primary {
+  position: relative;
   display: flex;
+  overflow: hidden;
   width: 100%;
   align-items: center;
   justify-content: center;
@@ -274,6 +276,32 @@ h1 {
   color: #ffffff;
   background: linear-gradient(135deg, #1d2638, #111722);
   box-shadow: 0 12px 28px rgba(22, 28, 42, 0.17);
+}
+
+.draw-progress-track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 0;
+}
+
+.draw-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--latest);
+  transform-origin: left;
+}
+
+.button-primary.is-cooling-down .draw-progress-track {
+  opacity: 1;
+}
+
+.button-primary.is-cooling-down .draw-progress {
+  animation: draw-progress 1s linear forwards;
 }
 
 .button-icon {
@@ -763,6 +791,12 @@ kbd {
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+@keyframes draw-progress {
+  to {
+    transform: scaleX(0);
   }
 }
 

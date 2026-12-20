@@ -16,6 +16,7 @@ const clockNow = () => Date.now();
 const elements = {
   board: document.querySelector('#number-board'),
   drawButton: document.querySelector('#draw-button'),
+  drawProgress: document.querySelector('#draw-progress'),
   shakeButton: document.querySelector('#shake-button'),
   resetButton: document.querySelector('#reset-button'),
   latestNumber: document.querySelector('#latest-number'),
@@ -189,12 +190,14 @@ function renderRecent() {
 function renderDrawControl(now = clockNow()) {
   if (game.remaining === 0) {
     elements.drawButton.disabled = true;
+    elements.drawButton.classList.remove('is-cooling-down');
     elements.drawButton.querySelector('[data-i18n]').textContent = t('allDrawn');
     return;
   }
 
   const retryIn = Math.max(0, game.nextDrawAt - now);
   elements.drawButton.disabled = retryIn > 0;
+  elements.drawButton.classList.toggle('is-cooling-down', retryIn > 0);
 
   const label = elements.drawButton.querySelector('[data-i18n]');
   label.textContent = retryIn > 0
@@ -302,12 +305,17 @@ function updateCooldown() {
 function startCooldownTimer() {
   window.clearInterval(cooldownTimer);
   window.clearTimeout(cooldownBoundaryTimer);
+  elements.drawProgress.style.animationDelay = '0s';
   cooldownTimer = window.setInterval(updateCooldown, 50);
   cooldownBoundaryTimer = window.setTimeout(
     updateCooldown,
     Math.max(0, game.nextDrawAt - clockNow()),
   );
   updateCooldown();
+  elements.drawProgress.style.animationDelay = `${-Math.max(
+    0,
+    1000 - (game.nextDrawAt - clockNow()),
+  )}ms`;
 }
 
 function drawNumber() {
