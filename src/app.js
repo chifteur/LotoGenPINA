@@ -26,6 +26,7 @@ const elements = {
   recentEmpty: document.querySelector('#recent-empty'),
   checkerForm: document.querySelector('#checker-form'),
   checkerInput: document.querySelector('#checker-input'),
+  clearChecker: document.querySelector('#clear-checker'),
   checkerError: document.querySelector('#checker-error'),
   checkResults: document.querySelector('#check-results'),
   languageSelect: document.querySelector('#language-select'),
@@ -134,6 +135,7 @@ function applyTranslations() {
   elements.checkerInput.setAttribute('aria-label', t('checkerTitle'));
   elements.languageSelect.setAttribute('aria-label', t('language'));
   elements.toastClose.setAttribute('aria-label', t('dismiss'));
+  elements.clearChecker.setAttribute('aria-label', t('clearNumbers'));
 
   if (visibleToastKey) {
     elements.toastMessage.textContent = t(visibleToastKey);
@@ -202,6 +204,7 @@ function renderDrawControl(now = clockNow()) {
 
 function renderChecker() {
   const input = elements.checkerInput.value;
+  elements.clearChecker.hidden = input.length === 0;
   elements.checkResults.replaceChildren();
   elements.checkerError.textContent = '';
   elements.checkerInput.removeAttribute('aria-invalid');
@@ -385,6 +388,11 @@ elements.resetButton.addEventListener('click', openResetDialog);
 elements.confirmReset.addEventListener('click', resetGame);
 elements.toastClose.addEventListener('click', hideToast);
 elements.checkerInput.addEventListener('input', renderChecker);
+elements.clearChecker.addEventListener('click', () => {
+  elements.checkerInput.value = '';
+  renderChecker();
+  elements.checkerInput.focus();
+});
 elements.checkerForm.addEventListener('submit', (event) => {
   event.preventDefault();
   renderChecker();

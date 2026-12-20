@@ -15,7 +15,6 @@ for (const [input, error] of [
   ['   ', 'empty'],
   ['1,,2', 'emptyToken'],
   [',1', 'emptyToken'],
-  ['1,', 'emptyToken'],
   ['1.5', 'invalid'],
   ['1e2', 'invalid'],
   ['+2', 'invalid'],
@@ -27,6 +26,21 @@ for (const [input, error] of [
     assert.equal(parseNumberList(input).error, error);
   });
 }
+
+test('number checker keeps completed values visible while entering the next number', () => {
+  assert.deepEqual(parseNumberList('4, 12,'), {
+    error: null,
+    numbers: [4, 12],
+  });
+  assert.deepEqual(checkNumbers('4, 12, ', new Set([12])).results, [
+    { number: 4, drawn: false },
+    { number: 12, drawn: true },
+  ]);
+});
+
+test('number checker still rejects extra empty tokens', () => {
+  assert.equal(parseNumberList('1,,').error, 'emptyToken');
+});
 
 test('number checker reports drawn state without changing the set', () => {
   const drawn = new Set([4, 90]);

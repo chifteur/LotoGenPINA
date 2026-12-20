@@ -208,6 +208,15 @@ test('checker updates directly and validates input without changing the game', a
   await expect(page.locator('.check-result')).toHaveCount(2);
   await expect(page.locator('.check-result.is-drawn strong')).toHaveText(drawnNumber);
   await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+
+  await page.locator('#checker-input').fill(`${drawnNumber}, `);
+  await expect(page.locator('.check-result')).toHaveCount(1);
+  await expect(page.locator('#checker-error')).toBeEmpty();
+  await expect(page.locator('#clear-checker')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear numbers' }).click();
+  await expect(page.locator('#checker-input')).toHaveValue('');
+  await expect(page.locator('.check-result')).toHaveCount(0);
 });
 
 test('language selector translates the interface and persists across reloads', async ({ page }) => {

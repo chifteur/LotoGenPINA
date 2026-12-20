@@ -91,15 +91,24 @@
             </div>
             <form id="checker-form" novalidate>
               <label class="sr-only" for="checker-input" data-i18n="checkerTitle">Check numbers</label>
-              <input
-                id="checker-input"
-                name="numbers"
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                aria-describedby="checker-help checker-error"
-                placeholder="e.g. 4, 12, 36"
-              >
+              <div class="checker-input-wrap">
+                <input
+                  id="checker-input"
+                  name="numbers"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  aria-describedby="checker-help checker-error"
+                  placeholder="e.g. 4, 12, 36"
+                >
+                <button
+                  class="clear-checker"
+                  id="clear-checker"
+                  type="button"
+                  aria-label="Clear numbers"
+                  hidden
+                >×</button>
+              </div>
               <p class="field-error" id="checker-error" role="alert"></p>
               <div class="check-results" id="check-results"></div>
             </form>

@@ -6,6 +6,9 @@ export function parseNumberList(input) {
   }
 
   const tokens = input.split(',').map((token) => token.trim());
+  const isCompletingNextNumber = tokens.at(-1) === '' && tokens.length > 1;
+  if (isCompletingNextNumber) tokens.pop();
+
   if (tokens.some((token) => token === '')) {
     return { numbers: [], error: 'emptyToken' };
   }
