@@ -1,18 +1,18 @@
 :root {
-  color-scheme: dark;
-  --page: #0b1423;
-  --page-soft: #101d31;
-  --panel: #13243b;
-  --panel-raised: #172b46;
-  --line: rgba(255, 255, 255, 0.1);
-  --text: #f6f8fc;
-  --muted: #aab7cb;
-  --accent: #5de0b5;
-  --accent-strong: #27c895;
-  --accent-ink: #06271f;
-  --latest: #f8c95d;
-  --danger: #f2777a;
-  --shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+  color-scheme: light;
+  --page: #eff1f8;
+  --page-soft: #e8ebf4;
+  --panel: #ffffff;
+  --panel-raised: #ffffff;
+  --line: #dde2ec;
+  --text: #161c2a;
+  --muted: #697286;
+  --accent: #466ff0;
+  --accent-strong: #3159d8;
+  --accent-ink: #ffffff;
+  --latest: #cfe874;
+  --danger: #d84c56;
+  --shadow: 0 18px 55px rgba(37, 47, 73, 0.11);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -26,8 +26,8 @@ body {
   margin: 0;
   color: var(--text);
   background:
-    radial-gradient(circle at 15% 0%, rgba(39, 200, 149, 0.12), transparent 28rem),
-    radial-gradient(circle at 90% 20%, rgba(89, 128, 218, 0.12), transparent 30rem),
+    radial-gradient(circle at 8% 5%, rgba(188, 212, 255, 0.7), transparent 29rem),
+    radial-gradient(circle at 88% 0%, rgba(232, 215, 255, 0.72), transparent 34rem),
     var(--page);
 }
 
@@ -86,10 +86,10 @@ button:disabled {
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.7);
   border-radius: 50%;
-  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
-  box-shadow: 0 8px 25px rgba(39, 200, 149, 0.25);
+  background: linear-gradient(145deg, #6d8cff, var(--accent-strong));
+  box-shadow: 0 8px 25px rgba(49, 89, 216, 0.22);
   color: var(--accent-ink);
   font-size: 0.88rem;
 }
@@ -109,10 +109,10 @@ button:disabled {
   min-height: 44px;
   min-width: 128px;
   padding: 0 36px 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid #d7dce7;
   border-radius: 12px;
   color: var(--text);
-  background: var(--panel);
+  background: rgba(255, 255, 255, 0.76);
   font-size: 0.92rem;
   font-weight: 650;
   text-transform: none;
@@ -175,15 +175,15 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.58);
   font-size: 0.84rem;
   font-weight: 700;
 }
 
 .remaining-pill {
   color: var(--accent);
-  border-color: rgba(93, 224, 181, 0.25);
-  background: rgba(93, 224, 181, 0.08);
+  border-color: rgba(70, 111, 240, 0.2);
+  background: rgba(70, 111, 240, 0.08);
 }
 
 .game-layout {
@@ -197,7 +197,8 @@ h1 {
 .board-panel {
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: linear-gradient(145deg, rgba(23, 43, 70, 0.97), rgba(16, 29, 49, 0.97));
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
   box-shadow: var(--shadow);
 }
 
@@ -209,8 +210,8 @@ h1 {
   padding: 26px 24px 28px;
   text-align: center;
   background:
-    radial-gradient(circle at 50% 0%, rgba(93, 224, 181, 0.16), transparent 75%),
-    rgba(255, 255, 255, 0.015);
+    radial-gradient(circle at 50% 0%, rgba(70, 111, 240, 0.14), transparent 75%),
+    linear-gradient(145deg, #f7f9ff, #f4f0fb);
 }
 
 .latest-number {
@@ -219,13 +220,15 @@ h1 {
   height: 124px;
   margin: 15px auto 14px;
   place-items: center;
-  border: 1px solid rgba(248, 201, 93, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 50%;
-  background: linear-gradient(145deg, #223a59, #0f1d31);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.09), transparent 46%),
+    #151c29;
   box-shadow:
-    inset 0 0 0 8px rgba(255, 255, 255, 0.025),
-    0 16px 35px rgba(0, 0, 0, 0.28);
-  color: var(--latest);
+    inset 0 0 0 8px rgba(255, 255, 255, 0.035),
+    0 16px 35px rgba(36, 45, 68, 0.2);
+  color: #ffffff;
   font-size: 4.1rem;
   font-variant-numeric: tabular-nums;
   font-weight: 850;
@@ -268,9 +271,9 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  color: var(--accent-ink);
-  background: linear-gradient(135deg, #7ce8c7, var(--accent-strong));
-  box-shadow: 0 12px 28px rgba(39, 200, 149, 0.2);
+  color: #ffffff;
+  background: linear-gradient(135deg, #1d2638, #111722);
+  box-shadow: 0 12px 28px rgba(22, 28, 42, 0.17);
 }
 
 .button-icon {
@@ -300,12 +303,12 @@ h1 {
   min-width: 0;
   color: var(--text);
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04);
+  background: #f7f8fb;
   font-size: 0.82rem;
 }
 
 .button-quiet {
-  color: #f6b5b6;
+  color: #b63c48;
 }
 
 .recent-section h2 {
@@ -328,13 +331,13 @@ h1 {
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.045);
+  background: #f6f7fb;
   font-size: 1rem;
   font-weight: 800;
 }
 
 .recent-list li:first-child {
-  color: var(--accent-ink);
+  color: #ffffff;
   border-color: transparent;
   background: var(--accent);
 }
@@ -357,10 +360,10 @@ h1 {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid #d9deea;
   border-radius: 12px;
   color: var(--text);
-  background: rgba(5, 13, 24, 0.42);
+  background: #f8f9fc;
 }
 
 .checker input[aria-invalid="true"] {
@@ -368,13 +371,13 @@ h1 {
 }
 
 .checker input::placeholder {
-  color: #8090a8;
+  color: #9099aa;
 }
 
 .field-error {
   min-height: 18px;
   margin: 7px 0 0;
-  color: #ffb4b6;
+  color: #bf3440;
   font-size: 0.75rem;
 }
 
@@ -394,7 +397,7 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 11px;
   text-align: center;
-  background: rgba(255, 255, 255, 0.035);
+  background: #f7f8fb;
 }
 
 .check-result strong {
@@ -408,8 +411,8 @@ h1 {
 }
 
 .check-result.is-drawn {
-  border-color: rgba(93, 224, 181, 0.32);
-  background: rgba(93, 224, 181, 0.09);
+  border-color: rgba(70, 111, 240, 0.24);
+  background: #edf2ff;
 }
 
 .check-result.is-drawn span {
@@ -478,10 +481,10 @@ h1 {
   height: clamp(52px, calc((100vh - 470px) / 9), 76px);
   aspect-ratio: auto;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  border: 1px solid #e2e5ed;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.035);
-  color: #bdc7d7;
+  background: rgba(248, 249, 252, 0.92);
+  color: #343d4f;
   font-size: clamp(1rem, 1.65vw, 1.55rem);
   font-variant-numeric: tabular-nums;
   font-weight: 750;
@@ -489,9 +492,9 @@ h1 {
 }
 
 .number-cell.is-drawn {
-  border-color: rgba(93, 224, 181, 0.25);
-  background: rgba(93, 224, 181, 0.15);
-  color: var(--accent);
+  border-color: rgba(70, 111, 240, 0.22);
+  background: #eaf0ff;
+  color: var(--accent-strong);
 }
 
 .number-cell.is-drawn::after {
@@ -506,8 +509,8 @@ h1 {
 .number-cell.is-latest {
   z-index: 1;
   border: 2px solid var(--latest);
-  color: var(--latest);
-  background: rgba(248, 201, 93, 0.1);
+  color: #1d2717;
+  background: #edf7bd;
 }
 
 .number-cell.animate-draw {
@@ -528,11 +531,11 @@ kbd {
   min-height: 28px;
   align-items: center;
   padding: 0 9px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid #d8deea;
   border-bottom-width: 3px;
   border-radius: 6px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
+  background: #f7f8fb;
   font-family: inherit;
   font-size: 0.7rem;
   font-weight: 800;
@@ -549,10 +552,11 @@ kbd {
   align-items: center;
   overflow: hidden;
   padding: 14px 14px 14px 16px;
-  border: 1px solid rgba(93, 224, 181, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 15px;
-  background: #17372f;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.38);
+  color: #ffffff;
+  background: #171e2c;
+  box-shadow: 0 18px 45px rgba(22, 28, 42, 0.25);
   animation: toast-in 180ms ease-out;
 }
 
@@ -567,8 +571,8 @@ kbd {
   flex-shrink: 0;
   place-items: center;
   border-radius: 50%;
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: #16200e;
+  background: var(--latest);
   font-weight: 900;
 }
 
@@ -602,7 +606,7 @@ kbd {
   display: block;
   width: 100%;
   height: 100%;
-  background: var(--accent);
+  background: var(--latest);
   transform-origin: left;
 }
 
