@@ -90,3 +90,39 @@ test('reset restores the bag, history, and cooldown', () => {
   assert.equal(game.canDraw(0), true);
   assert.equal(game.nextDrawAt, 0);
 });
+
+test('restore preserves drawn numbers, recent history, and remaining cooldown', () => {
+  const game = createLotoGame({ randomIndex: () => 0 });
+
+  game.restore({
+    drawnNumbers: [1, 90],
+    recentHistory: [90, 1],
+    cooldownRemaining: 750,
+    now: 2000,
+  });
+
+  assert.deepEqual([...game.drawn], [1, 90]);
+  assert.deepEqual(game.history, [90, 1]);
+  assert.equal(game.latest, 90);
+  assert.equal(game.remaining, 88);
+  assert.deepEqual(game.draw(2749), { status: 'cooldown', retryIn: 1 });
+  assert.equal(game.draw(2750).status, 'drawn');
+});
+
+test('restore rejects malformed or contradictory state', () => {
+  const game = createLotoGame({ randomIndex: () => 0 });
+
+  assert.throws(() => game.restore({
+    drawnNumbers: [1, 1],
+    recentHistory: [1],
+  }), TypeError);
+  assert.throws(() => game.restore({
+    drawnNumbers: [1],
+    recentHistory: [2],
+  }), TypeError);
+  assert.throws(() => game.restore({
+    drawnNumbers: [91],
+    recentHistory: [],
+  }), TypeError);
+  assert.equal(game.remaining, 90);
+});

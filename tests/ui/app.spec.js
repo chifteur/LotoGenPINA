@@ -223,3 +223,43 @@ test('language selector translates the interface and persists across reloads', a
   await page.locator('#language-select').selectOption('it');
   await expect(page.locator('#draw-button')).toContainText('Estrai un numero');
 });
+
+test('restores an active game after reload and reset clears the saved game', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+  const latest = await page.locator('#latest-number').textContent();
+
+  await page.reload();
+
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  await expect(page.locator('#latest-number')).toHaveText(latest);
+  await expect(page.locator('#remaining-label')).toHaveText('89 remaining');
+  await expect(page.locator('#draw-button')).toBeDisabled();
+  await page.clock.fastForward(1000);
+  await expect(page.locator('#draw-button')).toBeEnabled();
+
+  await page.locator('#reset-button').click();
+  await page.getByRole('button', { name: 'Clear everything' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+});
+
+test('expires saved games after 24 hours and ignores malformed state', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#draw-button').click();
+
+  await page.evaluate(() => {
+    const snapshot = JSON.parse(localStorage.getItem('loto-game'));
+    snapshot.savedAt = Date.now() - (24 * 60 * 60 * 1000);
+    localStorage.setItem('loto-game', JSON.stringify(snapshot));
+  });
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
+
+  await page.evaluate(() => localStorage.setItem('loto-game', '{broken'));
+  await page.reload();
+  await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+  await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
+});
