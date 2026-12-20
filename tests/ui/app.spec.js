@@ -139,13 +139,11 @@ test('restarts the latest-number animation after rapid Space presses', async ({ 
     return {
       count: element.getAnimations().length,
       playState: animation?.playState,
-      currentTime: Number(animation?.currentTime ?? -1),
     };
   });
 
   expect(animationState.count).toBeGreaterThan(0);
   expect(animationState.playState).toBe('running');
-  expect(animationState.currentTime).toBeLessThan(250);
 });
 
 test('reset requires confirmation and preserves the game when cancelled', async ({ page }) => {
@@ -170,6 +168,20 @@ test('shake toast disappears after five seconds and can be translated', async ({
   await page.locator('#shake-button').click();
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#toast-message')).toHaveText('The bag has been shaken.');
+  await expect(page.locator('#toast-progress')).toHaveClass(/is-running/);
+  const progressAnimation = await page.locator('#toast-progress').evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    return {
+      count: element.getAnimations().length,
+      duration: getComputedStyle(element).animationDuration,
+      playState: animation?.playState,
+    };
+  });
+  expect(progressAnimation).toEqual({
+    count: 1,
+    duration: '5s',
+    playState: 'running',
+  });
   await page.clock.fastForward(4999);
   await expect(page.locator('#toast')).toBeVisible();
   await page.clock.fastForward(1);

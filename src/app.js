@@ -26,6 +26,7 @@ const elements = {
   languageSelect: document.querySelector('#language-select'),
   toast: document.querySelector('#toast'),
   toastMessage: document.querySelector('#toast-message'),
+  toastProgress: document.querySelector('#toast-progress'),
   toastClose: document.querySelector('#toast-close'),
   resetDialog: document.querySelector('#reset-dialog'),
   confirmReset: document.querySelector('#confirm-reset'),
@@ -291,6 +292,7 @@ function hideToast() {
   window.clearTimeout(toastTimer);
   toastTimer = null;
   visibleToastKey = null;
+  elements.toastProgress.classList.remove('is-running');
   elements.toast.hidden = true;
 }
 
@@ -299,6 +301,9 @@ function showToast(key) {
   visibleToastKey = key;
   elements.toastMessage.textContent = t(key);
   elements.toast.hidden = false;
+  elements.toastProgress.classList.remove('is-running');
+  void elements.toastProgress.offsetWidth;
+  elements.toastProgress.classList.add('is-running');
   toastTimer = window.setTimeout(hideToast, TOAST_DURATION_MS);
 }
 
