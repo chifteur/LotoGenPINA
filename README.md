@@ -11,6 +11,7 @@ A modern, dependency-free number drawing board for a family lotto game. It runs 
 - A five-second toast after shaking the remaining-number bag.
 - A confirmation dialog before resetting a game.
 - Live checking of comma-separated numbers.
+- Automatic restoration of the active game after an accidental reload, for up to 24 hours.
 - English, French, German and Italian interfaces.
 - Keyboard and screen-reader support, reduced-motion support, and strong visual states.
 - No runtime CDN, framework, build step, or server-side component.
@@ -43,6 +44,14 @@ npm run test:ui
 
 Production only requires the static HTML, CSS, JavaScript, and SVG files. The npm dependencies are
 used for browser tests and are not loaded by the deployed site.
+
+## Saved games
+
+The active game is stored in browser `localStorage`, rather than a cookie, because GitHub Pages
+needs no server and the saved state never needs to be sent with an HTTP request. A save is valid
+for 24 hours after the latest game action. It includes only the drawn numbers, recent history, and
+the remaining draw cooldown. Confirming a reset removes it immediately; expired, malformed, or
+contradictory saves are discarded automatically.
 
 ## Deployment
 
