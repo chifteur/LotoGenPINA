@@ -28,6 +28,7 @@ for (const viewport of [
   { width: 1024, height: 768 },
   { width: 1280, height: 900 },
   { width: 1920, height: 1080 },
+  { width: 1920, height: 1300 },
   { width: 1920, height: 1301 },
 ]) {
   test(`fits the complete application at ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -51,6 +52,24 @@ for (const viewport of [
   expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
   expect(dimensions.bodyHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
   expect(dimensions.boardWidth).toBeGreaterThan(400);
+
+  if (viewport.height >= 900) {
+    const boardUse = await page.evaluate(() => {
+      const board = document.querySelector('.board-panel').getBoundingClientRect();
+      const cell = document.querySelector('.number-cell').getBoundingClientRect();
+      return {
+        bottom: board.bottom,
+        cellHeight: cell.height,
+        cellWidth: cell.width,
+      };
+    });
+
+    expect(boardUse.bottom).toBeGreaterThan(viewport.height * 0.75);
+    expect(boardUse.cellHeight).toBeGreaterThanOrEqual(
+      viewport.height >= 1080 ? 70 : 52,
+    );
+    expect(boardUse.cellWidth / boardUse.cellHeight).toBeLessThan(2);
+  }
 
   await page.locator('#draw-button').click();
   await page.locator('#checker-input').fill('1, 2, 3, 4, 5, 6, 7, 8, 9');
