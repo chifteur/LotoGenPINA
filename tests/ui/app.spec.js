@@ -9,6 +9,26 @@ async function openGame(page) {
   await page.reload();
 }
 
+async function expectNoDuplicateIds(page) {
+  const duplicateIdCount = await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+    return ids.length - new Set(ids).size;
+  });
+  expect(duplicateIdCount).toBe(0);
+}
+
+async function expectCenterHitTarget(page, selector, expectedId) {
+  const hitId = await page.evaluate(({ targetSelector, closestId }) => {
+    const el = document.querySelector(targetSelector);
+    const rect = el.getBoundingClientRect();
+    return document.elementFromPoint(
+      Math.round(rect.left + rect.width / 2),
+      Math.round(rect.top + rect.height / 2),
+    )?.closest(`#${closestId}`)?.id;
+  }, { targetSelector: selector, closestId: expectedId });
+  expect(hitId).toBe(expectedId);
+}
+
 test('renders 90 available numbers with no failed production assets', async ({ page }) => {
   const errors = [];
   page.on('console', (message) => {
@@ -37,6 +57,7 @@ for (const viewport of [
 
   await expect(page.locator('#number-board')).toBeVisible();
   await expect(page.locator('#checker-input')).toBeVisible();
+  await expect(page.locator('#options-trigger')).toBeHidden();
   const dimensions = await page.evaluate(() => ({
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
@@ -98,20 +119,15 @@ test('keeps portrait tablet layout unchanged at 768x1024 with no Options Drawer 
   await expect(page.locator('.number-cell')).toHaveCount(90);
   await expect(page.getByRole('button', { name: /^(Options|Optionen|Opzioni)$/i })).toHaveCount(0);
 
-  const metrics = await page.evaluate(() => {
-    const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
-    const uniqueIds = new Set(ids);
-    return {
-      viewportWidth: window.innerWidth,
-      documentWidth: document.documentElement.scrollWidth,
-      bodyWidth: document.body.scrollWidth,
-      duplicateIdCount: ids.length - uniqueIds.size,
-    };
-  });
+  const metrics = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    bodyWidth: document.body.scrollWidth,
+  }));
 
+  await expectNoDuplicateIds(page);
   expect(metrics.documentWidth).toBe(metrics.viewportWidth);
   expect(metrics.bodyWidth).toBe(metrics.viewportWidth);
-  expect(metrics.duplicateIdCount).toBe(0);
 });
 
 for (const viewport of [
@@ -130,22 +146,17 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await openGame(page);
 
-    const dimensions = await page.evaluate(() => {
-      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
-      const uniqueIds = new Set(ids);
-      return {
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        documentWidth: document.documentElement.scrollWidth,
-        documentHeight: document.documentElement.scrollHeight,
-        bodyWidth: document.body.scrollWidth,
-        bodyHeight: document.body.scrollHeight,
-        duplicateIdCount: ids.length - uniqueIds.size,
-      };
-    });
+    const dimensions = await page.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      documentWidth: document.documentElement.scrollWidth,
+      documentHeight: document.documentElement.scrollHeight,
+      bodyWidth: document.body.scrollWidth,
+      bodyHeight: document.body.scrollHeight,
+    }));
 
     expect(errors).toEqual([]);
-    expect(dimensions.duplicateIdCount).toBe(0);
+    await expectNoDuplicateIds(page);
     expect(dimensions.documentWidth).toBe(dimensions.viewportWidth);
     expect(dimensions.bodyWidth).toBe(dimensions.viewportWidth);
     expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
@@ -238,7 +249,9 @@ for (const viewport of [
       const earlier = document.querySelector('.number-cell.is-drawn:not(.is-latest)');
       const undrawn = document.querySelector('.number-cell:not(.is-drawn)');
       return {
+        latestZ: Number(getComputedStyle(latest).zIndex),
         latestAfter: getComputedStyle(latest, '::after').content,
+        earlierAfterZ: Number(getComputedStyle(earlier, '::after').zIndex),
         earlierColor: getComputedStyle(earlier).color,
         earlierAfter: getComputedStyle(earlier, '::after').content,
         earlierLabel: earlier.getAttribute('aria-label'),
@@ -247,6 +260,7 @@ for (const viewport of [
       };
     });
 
+    expect(tokenStates.latestZ).toBeGreaterThan(tokenStates.earlierAfterZ);
     expect(tokenStates.earlierColor).toBe('rgb(255, 255, 255)');
     expect(tokenStates.earlierAfter).not.toBe('none');
     expect(tokenStates.earlierAfter).not.toBe('""');
@@ -296,7 +310,7 @@ for (const viewport of [
     await expect(page.locator('#draw-button')).not.toHaveClass(/is-cooling-down/);
   });
 
-  test(`opens and dismisses the Options Drawer with read-only game info at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  test(`opens and dismisses the Options Drawer with inert background and Space guard at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openGame(page);
 
@@ -332,23 +346,34 @@ for (const viewport of [
     await page.clock.fastForward(1000);
     await page.locator('#draw-button').click();
     const secondDrawn = (await page.locator('#latest-number').textContent()).trim();
+    await page.clock.fastForward(1000);
 
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(drawer).toBeVisible();
     await expect(page.locator('#options-backdrop')).toBeVisible();
+    await expect(drawer.locator('#options-close')).toBeFocused();
     await page.locator('#options-drawer').evaluate(
       (el) => Promise.all(el.getAnimations().map((animation) => animation.finished)),
     );
 
+    // Background shell is inert so focus and assistive tech stay inside the drawer
+    expect(await page.evaluate(() => document.querySelector('.page-shell').inert)).toBe(true);
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press('Tab');
+      const insidePageShell = await page.evaluate(
+        () => Boolean(document.activeElement?.closest('.page-shell')),
+      );
+      expect(insidePageShell).toBe(false);
+    }
+
     // Verify z-index layering above drawn badge (z-index: 2) and below toast (z-index: 20), plus internal scroll
+    await expectNoDuplicateIds(page);
     const drawerStyles = await page.evaluate(() => {
       const backdrop = document.querySelector('#options-backdrop');
       const drawerEl = document.querySelector('#options-drawer');
       const bodyEl = document.querySelector('#options-drawer-body');
       const toastEl = document.querySelector('#toast');
-      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
-      const uniqueIds = new Set(ids);
       return {
         backdropZ: Number(getComputedStyle(backdrop).zIndex),
         drawerZ: Number(getComputedStyle(drawerEl).zIndex),
@@ -356,7 +381,6 @@ for (const viewport of [
         bodyOverflowY: getComputedStyle(bodyEl).overflowY,
         drawerBottom: drawerEl.getBoundingClientRect().bottom,
         viewportHeight: window.innerHeight,
-        duplicateIdCount: ids.length - uniqueIds.size,
       };
     });
 
@@ -365,38 +389,41 @@ for (const viewport of [
     expect(drawerStyles.drawerZ).toBeLessThan(drawerStyles.toastZ);
     expect(['auto', 'scroll']).toContain(drawerStyles.bodyOverflowY);
     expect(Math.abs(drawerStyles.drawerBottom - drawerStyles.viewportHeight)).toBeLessThanOrEqual(1);
-    expect(drawerStyles.duplicateIdCount).toBe(0);
 
-    // Verify read-only singleton contents live-updated inside the open drawer
-    await expect(drawer.locator('#progress-label')).toBeVisible();
+    // Verify read-only and interactive singleton contents inside the open drawer
     await expect(drawer.locator('#progress-label')).toHaveText('2 drawn out of 90');
-    await expect(drawer.locator('#remaining-label')).toBeVisible();
     await expect(drawer.locator('#remaining-label')).toHaveText('88 remaining');
     await expect(drawer.locator('.legend')).toBeVisible();
-    await expect(drawer.locator('.recent-section')).toBeVisible();
     await expect(drawer.locator('#recent-list li')).toHaveCount(2);
     await expect(drawer.locator('#recent-list li').nth(0)).toHaveText(secondDrawn);
     await expect(drawer.locator('#recent-list li').nth(1)).toHaveText(firstDrawn);
-
-    // Verify interactive singleton controls are visible inside the open drawer
-    await expect(drawer.locator('.secondary-actions')).toBeVisible();
     await expect(drawer.locator('#shake-button')).toBeVisible();
     await expect(drawer.locator('#reset-button')).toBeVisible();
-    await expect(drawer.locator('.checker')).toBeVisible();
     await expect(drawer.locator('#checker-input')).toBeVisible();
 
-    // Dismiss via Close button (dismiss i18n label)
+    // Space on Close activates the button instead of drawing behind the drawer
+    await drawer.locator('#options-close').focus();
+    await page.keyboard.press('Space');
+    await expect(drawer).toBeHidden();
+    await expect(page.locator('#options-backdrop')).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.querySelector('.page-shell').inert)).toBe(false);
+    await expect(page.locator('.number-cell.is-drawn')).toHaveCount(2);
+
+    // Dismiss via Close button click
+    await trigger.click();
     await drawer.getByRole('button', { name: 'Close' }).click();
     await expect(drawer).toBeHidden();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#options-backdrop')).toBeHidden();
+    await expect(trigger).toBeFocused();
 
-    // Reopen and dismiss via dimmed backdrop tap/click (top area above sheet)
+    // Reopen and dismiss via dimmed backdrop click (top area above sheet)
     await trigger.click();
     await expect(drawer).toBeVisible();
     await page.locator('#options-backdrop').click({ position: { x: Math.round(viewport.width / 2), y: 20 } });
     await expect(drawer).toBeHidden();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
 
     // Reopen and dismiss via Escape
     await trigger.click();
@@ -404,6 +431,7 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
 
     // Respects prefers-reduced-motion: reduce
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -415,20 +443,19 @@ for (const viewport of [
     expect(reducedDuration).toBeLessThanOrEqual(0.01);
   });
 
-  test(`supports Number Checker, Shake, and Reset inside the Options Drawer at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  test(`validates and clears numbers in the Number Checker inside the Options Drawer at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openGame(page);
 
     await page.locator('#draw-button').click();
     const drawnNumber = (await page.locator('.number-cell.is-drawn').textContent()).trim();
     const undrawnCandidate = drawnNumber === '45' ? '46' : '45';
+    await page.clock.fastForward(1000);
 
-    const trigger = page.getByRole('button', { name: 'Options' });
     const drawer = page.getByRole('dialog', { name: 'Options' });
-    await trigger.click();
+    await page.getByRole('button', { name: 'Options' }).click();
     await expect(drawer).toBeVisible();
 
-    // Number Checker validation, live results, zero horizontal overflow, clear button
     const checkerInput = drawer.locator('#checker-input');
     await checkerInput.scrollIntoViewIfNeeded();
     await checkerInput.fill(`${drawnNumber}, 91`);
@@ -475,18 +502,36 @@ for (const viewport of [
     await expect(drawer.locator('.legend')).toBeVisible();
     await page.setViewportSize(viewport);
 
+    // Space on Clear button activates Clear instead of drawing behind the drawer
     await drawer.locator('#clear-checker').scrollIntoViewIfNeeded();
-    await drawer.locator('#clear-checker').click();
+    await drawer.locator('#clear-checker').focus();
+    await page.keyboard.press('Space');
     await expect(checkerInput).toHaveValue('');
     await expect(drawer.locator('.check-result')).toHaveCount(0);
     await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
+  });
 
-    // Shake the bag closes the drawer and displays the toast cleanly on the main screen
+  test(`shakes the bag from the Options Drawer and displays the toast above at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openGame(page);
+
+    await page.locator('#draw-button').click();
+    await page.clock.fastForward(1000);
+
+    const trigger = page.getByRole('button', { name: 'Options' });
+    const drawer = page.getByRole('dialog', { name: 'Options' });
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+
     await drawer.locator('#shake-button').scrollIntoViewIfNeeded();
-    await drawer.locator('#shake-button').click();
+    await drawer.locator('#shake-button').focus();
+    await page.keyboard.press('Space');
+
     await expect(drawer).toBeHidden();
     await expect(page.locator('#options-backdrop')).toBeHidden();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.querySelector('.page-shell').inert)).toBe(false);
     await expect(page.locator('#toast')).toBeVisible();
     await expect(page.locator('#toast-message')).toHaveText('The bag has been shaken.');
     await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
@@ -494,6 +539,7 @@ for (const viewport of [
       (el) => Promise.all(el.getAnimations().map((animation) => animation.finished)),
     );
 
+    await expectCenterHitTarget(page, '#toast', 'toast');
     const toastMetrics = await page.evaluate(() => {
       const toast = document.querySelector('#toast');
       const rect = toast.getBoundingClientRect();
@@ -507,54 +553,47 @@ for (const viewport of [
         toastZ: Number(getComputedStyle(toast).zIndex),
         drawerZ: Number(getComputedStyle(document.querySelector('#options-drawer')).zIndex),
         closeColor: getComputedStyle(closeBtn).color,
-        toastBg: getComputedStyle(toast).backgroundColor,
-        centerTopTag: document.elementFromPoint(
-          Math.round(rect.left + rect.width / 2),
-          Math.round(rect.top + rect.height / 2),
-        )?.closest('#toast')?.id,
       };
     });
     expect(toastMetrics.toastZ).toBeGreaterThan(toastMetrics.drawerZ);
-    expect(toastMetrics.centerTopTag).toBe('toast');
     expect(toastMetrics.left).toBeGreaterThanOrEqual(8);
     expect(toastMetrics.right).toBeLessThanOrEqual(toastMetrics.viewportWidth - 8);
     expect(toastMetrics.bottom).toBeLessThanOrEqual(toastMetrics.viewportHeight - 8);
-    // Close button must be clearly visible against the dark toast background
     expect(toastMetrics.closeColor).not.toBe('rgb(22, 28, 42)');
+
     await page.locator('#toast-close').click();
     await expect(page.locator('#toast')).toBeHidden();
+  });
 
-    // Reset opens dialog above drawer; cancel & Escape keep drawer/game open; confirm closes drawer & clears game
+  test(`handles Reset dialog confirmation and cancellation inside the Options Drawer at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openGame(page);
+
+    await page.locator('#draw-button').click();
     await page.clock.fastForward(1000);
+
+    const trigger = page.getByRole('button', { name: 'Options' });
+    const drawer = page.getByRole('dialog', { name: 'Options' });
+    const resetDialog = page.locator('#reset-dialog');
+
     await trigger.click();
     await expect(drawer).toBeVisible();
     await drawer.locator('#reset-button').scrollIntoViewIfNeeded();
-    await drawer.locator('#reset-button').click();
+    await drawer.locator('#reset-button').focus();
+    await page.keyboard.press('Space');
 
-    const resetDialog = page.locator('#reset-dialog');
     await expect(resetDialog).toBeVisible();
-    const dialogTopCheck = await page.evaluate(() => {
-      const dialog = document.querySelector('#reset-dialog');
-      const rect = dialog.getBoundingClientRect();
-      return {
-        isModal: dialog.matches(':modal'),
-        centerTopId: document.elementFromPoint(
-          Math.round(rect.left + rect.width / 2),
-          Math.round(rect.top + rect.height / 2),
-        )?.closest('#reset-dialog')?.id,
-      };
-    });
-    expect(dialogTopCheck.isModal).toBe(true);
-    expect(dialogTopCheck.centerTopId).toBe('reset-dialog');
+    expect(await resetDialog.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
+    await expectCenterHitTarget(page, '#reset-dialog', 'reset-dialog');
 
-    // Space draw shortcut remains disabled while reset dialog is open (activates focused Cancel button)
+    // Space activates focused Cancel button instead of drawing
     await page.keyboard.press('Space');
     await expect(resetDialog).toBeHidden();
     await expect(drawer).toBeVisible();
     await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
     await expect(drawer.locator('#reset-button')).toBeFocused();
 
-    // Cancel button keeps drawer open, preserves game, and returns focus sensibly to Reset button
+    // Cancel button keeps drawer open, preserves game, and returns focus to Reset button
     await drawer.locator('#reset-button').click();
     await expect(resetDialog).toBeVisible();
     await resetDialog.getByRole('button', { name: 'Cancel' }).click();
@@ -564,23 +603,7 @@ for (const viewport of [
     await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
     await expect(drawer.locator('#reset-button')).toBeFocused();
 
-    // Confirm closes drawer, clears board, removes saved game, and does not focus hidden Reset button
-    await drawer.locator('#reset-button').click();
-    await expect(resetDialog).toBeVisible();
-    await resetDialog.getByRole('button', { name: 'Clear everything' }).click();
-    await expect(resetDialog).toBeHidden();
-    await expect(drawer).toBeHidden();
-    await expect(page.locator('#options-backdrop')).toBeHidden();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
-    await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
-    await expect(page.locator('#latest-number')).toHaveText('—');
-    expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
-    expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('reset-button');
-
-    // Reopening reset dialog after a prior confirmation and pressing Escape keeps drawer open
-    await page.locator('#draw-button').click();
-    await trigger.click();
+    // Escape closes only the reset dialog and leaves the drawer open
     await drawer.locator('#reset-button').click();
     await expect(resetDialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -589,6 +612,21 @@ for (const viewport of [
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.number-cell.is-drawn')).toHaveCount(1);
     await expect(drawer.locator('#reset-button')).toBeFocused();
+
+    // Confirm closes drawer, clears board and storage, and restores focus to Options trigger
+    await drawer.locator('#reset-button').click();
+    await expect(resetDialog).toBeVisible();
+    await resetDialog.getByRole('button', { name: 'Clear everything' }).click();
+    await expect(resetDialog).toBeHidden();
+    await expect(drawer).toBeHidden();
+    await expect(page.locator('#options-backdrop')).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.querySelector('.page-shell').inert)).toBe(false);
+    await expect(page.locator('.number-cell.is-drawn')).toHaveCount(0);
+    await expect(page.locator('#remaining-label')).toHaveText('90 remaining');
+    await expect(page.locator('#latest-number')).toHaveText('—');
+    expect(await page.evaluate(() => localStorage.getItem('loto-game'))).toBeNull();
   });
 }
 
@@ -608,6 +646,7 @@ test('resizing from smartphone width with the Options Drawer open resets to Tabl
   await expect(page.locator('#options-backdrop')).toBeHidden();
   await expect(page.locator('#options-trigger')).toBeHidden();
   await expect(page.locator('#options-trigger')).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => document.querySelector('.page-shell').inert)).toBe(false);
   await expect(page.locator('.intro .progress-summary')).toBeVisible();
   await expect(page.locator('.draw-controls .secondary-actions')).toBeVisible();
   await expect(page.locator('.control-panel .recent-section')).toBeVisible();
@@ -634,11 +673,7 @@ test('resizing from smartphone width with the Options Drawer open resets to Tabl
     'secondary-actions',
   ]);
 
-  const duplicateIdCount = await page.evaluate(() => {
-    const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
-    return ids.length - new Set(ids).size;
-  });
-  expect(duplicateIdCount).toBe(0);
+  await expectNoDuplicateIds(page);
 
   // Returning to smartphone width keeps the drawer closed until reopened
   await page.setViewportSize({ width: 390, height: 844 });
@@ -672,23 +707,6 @@ test('translates the Options trigger, drawer heading, and close button across al
     await drawer.locator('#options-close').click();
     await expect(drawer).toBeHidden();
   }
-});
-
-test('Escape leaves the Options Drawer open when the reset dialog is open', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openGame(page);
-
-  await page.locator('#options-trigger').click();
-  await expect(page.locator('#options-drawer')).toBeVisible();
-
-  await page.locator('#options-drawer #reset-button').click();
-  await expect(page.locator('#reset-dialog')).toBeVisible();
-
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#reset-dialog')).toBeHidden();
-  await expect(page.locator('#options-drawer')).toBeVisible();
-  await expect(page.locator('#options-trigger')).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('#options-drawer #reset-button')).toBeFocused();
 });
 
 test('rapid clicks draw one number and enforce the one-second cooldown', async ({ page }) => {
