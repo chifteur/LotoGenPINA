@@ -1,6 +1,6 @@
 # Smartphone Layout with Options Drawer
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

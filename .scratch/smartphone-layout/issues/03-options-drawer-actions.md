@@ -4,12 +4,16 @@
 
 **Blocked by:** 02: Options Drawer shell, translations, read-only info, and dismissal
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] **Number Checker** (input, validation error, clear button, live results) is fully usable inside the **Options Drawer** on smartphone without altering the game or overflowing horizontally, with internal scroll accommodating an on-screen keyboard.
-- [ ] **Shake the bag** and **Reset** remain single DOM controls wired to the existing handlers and appear normally in the **Tablet / Desktop Layout** (`>= 768px`).
-- [ ] Toast notifications and the reset confirmation dialog render above the **Options Drawer** and its dimmed backdrop (`z-index` layering).
-- [ ] Tapping **Shake the bag** inside the drawer closes the drawer and displays the shake confirmation toast on the main screen.
-- [ ] Tapping **Reset** inside the drawer opens the confirmation dialog above the drawer; cancelling leaves drawn numbers intact and keeps the drawer open; confirming clears the game and closes the drawer to reveal the empty **Draw Board**.
-- [ ] Pressing `Escape` closes the reset dialog first (not the underlying drawer) when the dialog is open, and `Space` draw shortcut remains disabled while the reset dialog is open.
-- [ ] Full Playwright suite (`npm run test:ui`) and unit suite (`npm test`) pass across all smartphone (`360×740`, `375×667`, `390×844`, `430×932`), tablet (`768×1024`), and desktop (`1024×768` → `1920×1301`) viewports with zero console or network errors.
+- [x] **Number Checker** (input, validation error, clear button, live results) is fully usable inside the **Options Drawer** on smartphone without altering the game or overflowing horizontally, with internal scroll accommodating an on-screen keyboard.
+- [x] **Shake the bag** and **Reset** remain single DOM controls wired to the existing handlers and appear normally in the **Tablet / Desktop Layout** (`>= 768px`).
+- [x] Toast notifications and the reset confirmation dialog render above the **Options Drawer** and its dimmed backdrop (`z-index` layering).
+- [x] Tapping **Shake the bag** inside the drawer closes the drawer and displays the shake confirmation toast on the main screen.
+- [x] Tapping **Reset** inside the drawer opens the confirmation dialog above the drawer; cancelling leaves drawn numbers intact and keeps the drawer open; confirming clears the game and closes the drawer to reveal the empty **Draw Board**.
+- [x] Pressing `Escape` closes the reset dialog first (not the underlying drawer) when the dialog is open, and `Space` draw shortcut remains disabled while the reset dialog is open.
+- [x] Full Playwright suite (`npm run test:ui`) and unit suite (`npm test`) pass across all smartphone (`360×740`, `375×667`, `390×844`, `430×932`), tablet (`768×1024`), and desktop (`1024×768` → `1920×1301`) viewports with zero console or network errors.
+
+## Resolution
+
+Implemented in `f215c4f` and refined in `bf492c4` (restored focus to `#options-trigger` after Shake and confirmed Reset, grouped shared drawer panel CSS, split Playwright tests) on `feat/smartphone-layout`.
