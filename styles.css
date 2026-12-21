@@ -1356,6 +1356,7 @@ kbd {
   }
 
   .number-cell.is-latest {
+    z-index: 3;
     border: 2px solid #8ea629;
     background: var(--latest);
     color: #141a0d;
@@ -1421,15 +1422,6 @@ kbd {
 
   .options-drawer[hidden] {
     display: none;
-  }
-
-  .options-drawer-handle {
-    width: 40px;
-    height: 4px;
-    flex-shrink: 0;
-    margin: 10px auto 0;
-    border-radius: 999px;
-    background: #cfd6e4;
   }
 
   .options-drawer-header {
@@ -1502,12 +1494,16 @@ kbd {
     flex-wrap: wrap;
   }
 
-  .options-drawer .checker {
-    display: block;
-    padding: 14px;
+  .options-drawer .checker,
+  .options-drawer .legend {
     border: 1px solid var(--line);
     border-radius: 12px;
     background: #f7f8fb;
+  }
+
+  .options-drawer .checker {
+    display: block;
+    padding: 14px;
   }
 
   .options-drawer .checker-help {
@@ -1525,9 +1521,6 @@ kbd {
     justify-content: start;
     gap: 10px 14px;
     padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #f7f8fb;
     font-size: 0.78rem;
   }
 

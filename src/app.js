@@ -15,6 +15,7 @@ const ALL_NUMBERS = Array.from({ length: 90 }, (_, index) => index + 1);
 const clockNow = () => Date.now();
 
 const elements = {
+  pageShell: document.querySelector('.page-shell'),
   board: document.querySelector('#number-board'),
   drawButton: document.querySelector('#draw-button'),
   drawProgress: document.querySelector('#draw-progress'),
@@ -422,14 +423,16 @@ function openResetDialog() {
 
 function openOptionsDrawer() {
   if (!smartphoneMedia.matches) return;
+  elements.pageShell.inert = true;
   elements.optionsBackdrop.hidden = false;
   elements.optionsDrawer.hidden = false;
   elements.optionsTrigger.setAttribute('aria-expanded', 'true');
   elements.optionsClose.focus();
 }
 
-function closeOptionsDrawer({ restoreFocus = false } = {}) {
+function closeOptionsDrawer({ restoreFocus = true } = {}) {
   if (elements.optionsDrawer.hidden) return;
+  elements.pageShell.inert = false;
   elements.optionsBackdrop.hidden = true;
   elements.optionsDrawer.hidden = true;
   elements.optionsTrigger.setAttribute('aria-expanded', 'false');
@@ -438,7 +441,7 @@ function closeOptionsDrawer({ restoreFocus = false } = {}) {
   }
 }
 
-function syncResponsiveLayout() {
+function syncOptionsDrawerPlacement() {
   if (smartphoneMedia.matches) {
     for (const { element, slot } of drawerRelocations) {
       if (element.parentNode !== slot) {
@@ -459,21 +462,21 @@ function syncResponsiveLayout() {
 elements.drawButton.addEventListener('click', drawNumber);
 elements.optionsTrigger.addEventListener('click', openOptionsDrawer);
 elements.optionsClose.addEventListener('click', () => {
-  closeOptionsDrawer({ restoreFocus: true });
+  closeOptionsDrawer();
 });
 elements.optionsBackdrop.addEventListener('click', () => {
-  closeOptionsDrawer({ restoreFocus: true });
+  closeOptionsDrawer();
 });
 elements.shakeButton.addEventListener('click', () => {
   game.shake();
   persistGame();
-  closeOptionsDrawer({ restoreFocus: false });
+  closeOptionsDrawer();
   showToast('bagShaken');
 });
 elements.resetButton.addEventListener('click', openResetDialog);
 elements.confirmReset.addEventListener('click', () => {
   resetGame();
-  closeOptionsDrawer({ restoreFocus: false });
+  closeOptionsDrawer();
 });
 elements.toastClose.addEventListener('click', hideToast);
 elements.checkerInput.addEventListener('input', renderChecker);
@@ -495,6 +498,8 @@ elements.languageSelect.addEventListener('change', (event) => {
 elements.resetDialog.addEventListener('close', () => {
   if (!smartphoneMedia.matches || !elements.optionsDrawer.hidden) {
     elements.resetButton.focus();
+  } else {
+    elements.optionsTrigger.focus();
   }
 });
 
@@ -505,7 +510,7 @@ document.addEventListener('keydown', (event) => {
     && !elements.resetDialog.open
   ) {
     event.preventDefault();
-    closeOptionsDrawer({ restoreFocus: true });
+    closeOptionsDrawer();
     return;
   }
 
@@ -516,6 +521,7 @@ document.addEventListener('keydown', (event) => {
     || event.ctrlKey
     || event.metaKey
     || event.shiftKey
+    || !elements.optionsDrawer.hidden
     || elements.resetDialog.open
   ) {
     return;
@@ -529,11 +535,11 @@ buildBoard();
 if (game.drawn.size > 0 && game.nextDrawAt > clockNow()) {
   startCooldownTimer();
 }
-syncResponsiveLayout();
+syncOptionsDrawerPlacement();
 applyTranslations();
 render();
 
-smartphoneMedia.addEventListener('change', syncResponsiveLayout);
+smartphoneMedia.addEventListener('change', syncOptionsDrawerPlacement);
 window.addEventListener('focus', updateCooldown);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
