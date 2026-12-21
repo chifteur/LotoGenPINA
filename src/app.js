@@ -52,8 +52,16 @@ const drawerRelocations = [
     slot: document.querySelector('[data-drawer-slot="progress"]'),
   },
   {
+    element: document.querySelector('.secondary-actions'),
+    slot: document.querySelector('[data-drawer-slot="actions"]'),
+  },
+  {
     element: document.querySelector('.recent-section'),
     slot: document.querySelector('[data-drawer-slot="recent"]'),
+  },
+  {
+    element: document.querySelector('.checker'),
+    slot: document.querySelector('[data-drawer-slot="checker"]'),
   },
   {
     element: document.querySelector('.legend'),
@@ -459,10 +467,14 @@ elements.optionsBackdrop.addEventListener('click', () => {
 elements.shakeButton.addEventListener('click', () => {
   game.shake();
   persistGame();
+  closeOptionsDrawer({ restoreFocus: false });
   showToast('bagShaken');
 });
 elements.resetButton.addEventListener('click', openResetDialog);
-elements.confirmReset.addEventListener('click', resetGame);
+elements.confirmReset.addEventListener('click', () => {
+  resetGame();
+  closeOptionsDrawer({ restoreFocus: false });
+});
 elements.toastClose.addEventListener('click', hideToast);
 elements.checkerInput.addEventListener('input', renderChecker);
 elements.clearChecker.addEventListener('click', () => {
@@ -481,7 +493,9 @@ elements.languageSelect.addEventListener('change', (event) => {
   render();
 });
 elements.resetDialog.addEventListener('close', () => {
-  elements.resetButton.focus();
+  if (!smartphoneMedia.matches || !elements.optionsDrawer.hidden) {
+    elements.resetButton.focus();
+  }
 });
 
 document.addEventListener('keydown', (event) => {

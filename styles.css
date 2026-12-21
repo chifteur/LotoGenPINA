@@ -1471,6 +1471,10 @@ kbd {
     padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   }
 
+  .options-drawer-slot {
+    flex-shrink: 0;
+  }
+
   .options-drawer-slot:empty {
     display: none;
   }
@@ -1480,6 +1484,12 @@ kbd {
     flex-wrap: wrap;
     gap: 8px;
     padding-bottom: 0;
+  }
+
+  .options-drawer .secondary-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 
   .options-drawer .recent-section {
@@ -1492,6 +1502,23 @@ kbd {
     flex-wrap: wrap;
   }
 
+  .options-drawer .checker {
+    display: block;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #f7f8fb;
+  }
+
+  .options-drawer .checker-help {
+    margin-bottom: 10px;
+  }
+
+  .options-drawer .checker input {
+    background: #ffffff;
+    font-size: 1rem;
+  }
+
   .options-drawer .legend {
     display: flex;
     flex-wrap: wrap;
@@ -1502,6 +1529,17 @@ kbd {
     border-radius: 12px;
     background: #f7f8fb;
     font-size: 0.78rem;
+  }
+
+  .toast {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    max-width: none;
+  }
+
+  .toast button {
+    color: rgba(255, 255, 255, 0.85);
   }
 }
 
