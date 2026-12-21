@@ -80,6 +80,223 @@ for (const viewport of [
   });
 }
 
+test('keeps portrait tablet layout unchanged at 768x1024 with no Options Drawer trigger', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openGame(page);
+
+  await expect(page.locator('#language-select')).toBeVisible();
+  await expect(page.locator('#progress-label')).toBeVisible();
+  await expect(page.locator('#remaining-label')).toBeVisible();
+  await expect(page.locator('#latest-number')).toBeVisible();
+  await expect(page.locator('#draw-button')).toBeVisible();
+  await expect(page.locator('#shake-button')).toBeVisible();
+  await expect(page.locator('#reset-button')).toBeVisible();
+  await expect(page.locator('#recent-title')).toBeVisible();
+  await expect(page.locator('#checker-input')).toBeVisible();
+  await expect(page.locator('#number-board')).toBeVisible();
+  await expect(page.locator('.legend')).toBeVisible();
+  await expect(page.locator('.number-cell')).toHaveCount(90);
+  await expect(page.getByRole('button', { name: /^(Options|Optionen|Opzioni)$/i })).toHaveCount(0);
+
+  const metrics = await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+    const uniqueIds = new Set(ids);
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth,
+      duplicateIdCount: ids.length - uniqueIds.size,
+    };
+  });
+
+  expect(metrics.documentWidth).toBe(metrics.viewportWidth);
+  expect(metrics.bodyWidth).toBe(metrics.viewportWidth);
+  expect(metrics.duplicateIdCount).toBe(0);
+});
+
+for (const viewport of [
+  { width: 360, height: 740 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+]) {
+  test(`fits the single-screen Smartphone Layout without scrolling at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    const errors = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('requestfailed', (request) => errors.push(request.url()));
+
+    await page.setViewportSize(viewport);
+    await openGame(page);
+
+    const dimensions = await page.evaluate(() => {
+      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+      const uniqueIds = new Set(ids);
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        documentWidth: document.documentElement.scrollWidth,
+        documentHeight: document.documentElement.scrollHeight,
+        bodyWidth: document.body.scrollWidth,
+        bodyHeight: document.body.scrollHeight,
+        duplicateIdCount: ids.length - uniqueIds.size,
+      };
+    });
+
+    expect(errors).toEqual([]);
+    expect(dimensions.duplicateIdCount).toBe(0);
+    expect(dimensions.documentWidth).toBe(dimensions.viewportWidth);
+    expect(dimensions.bodyWidth).toBe(dimensions.viewportWidth);
+    expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
+    expect(dimensions.bodyHeight).toBeLessThanOrEqual(dimensions.viewportHeight);
+
+    await expect(page.locator('.brand')).toBeVisible();
+    await expect(page.locator('.brand')).toContainText('Lotto');
+    await expect(page.locator('#language-select')).toBeVisible();
+    await expect(page.locator('#language-select')).toHaveAttribute('aria-label', 'Language');
+    await expect(page.locator('.language-picker > [data-i18n="language"]')).toBeHidden();
+
+    const banner = await page.evaluate(() => {
+      const heading = document.querySelector('#latest-heading').getBoundingClientRect();
+      const badgeEl = document.querySelector('#latest-number');
+      const badge = badgeEl.getBoundingClientRect();
+      const radius = parseFloat(getComputedStyle(badgeEl).borderTopLeftRadius);
+      return {
+        headingRight: heading.right,
+        headingCenterY: heading.top + heading.height / 2,
+        badgeLeft: badge.left,
+        badgeCenterY: badge.top + badge.height / 2,
+        badgeWidth: badge.width,
+        badgeHeight: badge.height,
+        borderRadius: radius,
+      };
+    });
+
+    expect(banner.headingRight).toBeLessThanOrEqual(banner.badgeLeft);
+    expect(Math.abs(banner.headingCenterY - banner.badgeCenterY)).toBeLessThanOrEqual(4);
+    expect(banner.badgeWidth).toBeGreaterThanOrEqual(48);
+    expect(Math.abs(banner.badgeWidth - banner.badgeHeight)).toBeLessThanOrEqual(1);
+    expect(banner.borderRadius).toBeGreaterThanOrEqual(8);
+    expect(banner.borderRadius).toBeLessThan(banner.badgeWidth / 2 - 4);
+    await expect(page.locator('#latest-caption')).toBeHidden();
+
+    await expect(page.locator('#board-title')).toBeVisible();
+    await expect(page.locator('[data-i18n="boardDescription"]')).toBeHidden();
+    await expect(page.locator('.legend')).toBeHidden();
+    await expect(page.locator('.number-cell')).toHaveCount(90);
+
+    const grid = await page.evaluate(() => {
+      const cells = Array.from(document.querySelectorAll('.number-cell'));
+      const rects = cells.map((el) => el.getBoundingClientRect());
+      const rows = new Set(rects.map((r) => Math.round(r.top)));
+      const cols = new Set(rects.map((r) => Math.round(r.left)));
+      const sample = cells[0];
+      const sampleRect = rects[0];
+      const sampleStyle = getComputedStyle(sample);
+      return {
+        rowCount: rows.size,
+        colCount: cols.size,
+        cellWidth: sampleRect.width,
+        cellHeight: sampleRect.height,
+        borderRadius: sampleStyle.borderTopLeftRadius,
+        backgroundColor: sampleStyle.backgroundColor,
+      };
+    });
+
+    expect(grid.colCount).toBe(10);
+    expect(grid.rowCount).toBe(9);
+    expect(grid.cellWidth).toBeGreaterThanOrEqual(26);
+    expect(Math.abs(grid.cellWidth - grid.cellHeight)).toBeLessThanOrEqual(1);
+    expect(grid.borderRadius).toBe('50%');
+    expect(grid.backgroundColor).toBe('rgb(255, 255, 255)');
+
+    await page.locator('#draw-button').click();
+    await page.clock.fastForward(1000);
+    await page.locator('#draw-button').click();
+    await page.clock.runFor(20);
+
+    await expect(page.locator('#latest-number')).toHaveClass(/new-number/);
+    const latestAnimationCount = await page.locator('#latest-number').evaluate(
+      (el) => el.getAnimations().length,
+    );
+    expect(latestAnimationCount).toBeGreaterThan(0);
+
+    await page.clock.fastForward(1500);
+    await expect(page.locator('.number-cell.animate-draw')).toHaveCount(0);
+    await expect(page.locator('.number-cell.is-latest')).toHaveCSS(
+      'background-color',
+      'rgb(207, 232, 116)',
+    );
+    await expect(page.locator('.number-cell.is-drawn:not(.is-latest)')).toHaveCSS(
+      'background-color',
+      'rgb(70, 111, 240)',
+    );
+
+    const tokenStates = await page.evaluate(() => {
+      const latest = document.querySelector('.number-cell.is-latest');
+      const earlier = document.querySelector('.number-cell.is-drawn:not(.is-latest)');
+      const undrawn = document.querySelector('.number-cell:not(.is-drawn)');
+      return {
+        latestAfter: getComputedStyle(latest, '::after').content,
+        earlierColor: getComputedStyle(earlier).color,
+        earlierAfter: getComputedStyle(earlier, '::after').content,
+        earlierLabel: earlier.getAttribute('aria-label'),
+        undrawnBg: getComputedStyle(undrawn).backgroundColor,
+        undrawnLabel: undrawn.getAttribute('aria-label'),
+      };
+    });
+
+    expect(tokenStates.earlierColor).toBe('rgb(255, 255, 255)');
+    expect(tokenStates.earlierAfter).not.toBe('none');
+    expect(tokenStates.earlierAfter).not.toBe('""');
+    expect(tokenStates.earlierLabel).toMatch(/drawn/i);
+    expect(tokenStates.latestAfter).not.toBe('none');
+    expect(tokenStates.latestAfter).not.toBe('""');
+    expect(tokenStates.undrawnBg).toBe('rgb(255, 255, 255)');
+    expect(tokenStates.undrawnLabel).toMatch(/not drawn/i);
+
+    await expect(page.locator('.eyebrow')).toBeHidden();
+    await expect(page.locator('#page-title')).toBeHidden();
+    await expect(page.locator('.intro-copy')).toBeHidden();
+    await expect(page.locator('.progress-summary')).toBeHidden();
+    await expect(page.locator('.shortcut-hint')).toBeHidden();
+    await expect(page.locator('.keyboard-note')).toBeHidden();
+    await expect(page.locator('.secondary-actions')).toBeHidden();
+    await expect(page.locator('.recent-section')).toBeHidden();
+    await expect(page.locator('.checker')).toBeHidden();
+
+    const drawGeometry = await page.evaluate(() => {
+      const board = document.querySelector('.board-panel').getBoundingClientRect();
+      const button = document.querySelector('#draw-button').getBoundingClientRect();
+      return {
+        boardBottom: board.bottom,
+        boardWidth: board.width,
+        buttonTop: button.top,
+        buttonBottom: button.bottom,
+        buttonWidth: button.width,
+        viewportHeight: window.innerHeight,
+      };
+    });
+
+    await expect(page.locator('#draw-button')).toBeVisible();
+    expect(drawGeometry.buttonTop).toBeGreaterThanOrEqual(drawGeometry.boardBottom);
+    expect(Math.abs(drawGeometry.buttonWidth - drawGeometry.boardWidth)).toBeLessThanOrEqual(1);
+    expect(drawGeometry.viewportHeight - drawGeometry.buttonBottom).toBeGreaterThanOrEqual(48);
+
+    await page.clock.fastForward(1000);
+    await expect(page.locator('#draw-button')).toBeEnabled();
+    await page.locator('#draw-button').click();
+    await page.clock.runFor(20);
+    await expect(page.locator('#draw-button')).toBeDisabled();
+    await expect(page.locator('#draw-button')).toHaveClass(/is-cooling-down/);
+    await expect(page.locator('#draw-progress')).toHaveCSS('animation-duration', '1s');
+    await page.clock.fastForward(980);
+    await expect(page.locator('#draw-button')).toBeEnabled();
+    await expect(page.locator('#draw-button')).not.toHaveClass(/is-cooling-down/);
+  });
+}
+
 test('rapid clicks draw one number and enforce the one-second cooldown', async ({ page }) => {
   await openGame(page);
 
