@@ -295,7 +295,200 @@ for (const viewport of [
     await expect(page.locator('#draw-button')).toBeEnabled();
     await expect(page.locator('#draw-button')).not.toHaveClass(/is-cooling-down/);
   });
+
+  test(`opens and dismisses the Options Drawer with read-only game info at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openGame(page);
+
+    const trigger = page.getByRole('button', { name: 'Options' });
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    const triggerGeometry = await page.evaluate(() => {
+      const drawRect = document.querySelector('#draw-button').getBoundingClientRect();
+      const triggerRect = document.querySelector('#options-trigger').getBoundingClientRect();
+      return {
+        drawBottom: drawRect.bottom,
+        triggerTop: triggerRect.top,
+        triggerBottom: triggerRect.bottom,
+        viewportHeight: window.innerHeight,
+        documentHeight: document.documentElement.scrollHeight,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+
+    expect(triggerGeometry.triggerTop).toBeGreaterThanOrEqual(triggerGeometry.drawBottom);
+    expect(triggerGeometry.triggerBottom).toBeLessThanOrEqual(triggerGeometry.viewportHeight);
+    expect(triggerGeometry.documentHeight).toBeLessThanOrEqual(triggerGeometry.viewportHeight);
+    expect(triggerGeometry.documentWidth).toBe(triggerGeometry.viewportWidth);
+
+    const drawer = page.getByRole('dialog', { name: 'Options' });
+    await expect(drawer).toBeHidden();
+
+    // Draw two numbers so progress and Recent Draws have live data
+    await page.locator('#draw-button').click();
+    const firstDrawn = (await page.locator('#latest-number').textContent()).trim();
+    await page.clock.fastForward(1000);
+    await page.locator('#draw-button').click();
+    const secondDrawn = (await page.locator('#latest-number').textContent()).trim();
+
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer).toBeVisible();
+    await expect(page.locator('#options-backdrop')).toBeVisible();
+    await page.locator('#options-drawer').evaluate(
+      (el) => Promise.all(el.getAnimations().map((animation) => animation.finished)),
+    );
+
+    // Verify z-index layering above drawn badge (z-index: 2) and below toast (z-index: 20), plus internal scroll
+    const drawerStyles = await page.evaluate(() => {
+      const backdrop = document.querySelector('#options-backdrop');
+      const drawerEl = document.querySelector('#options-drawer');
+      const bodyEl = document.querySelector('#options-drawer-body');
+      const toastEl = document.querySelector('#toast');
+      const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+      const uniqueIds = new Set(ids);
+      return {
+        backdropZ: Number(getComputedStyle(backdrop).zIndex),
+        drawerZ: Number(getComputedStyle(drawerEl).zIndex),
+        toastZ: Number(getComputedStyle(toastEl).zIndex),
+        bodyOverflowY: getComputedStyle(bodyEl).overflowY,
+        drawerBottom: drawerEl.getBoundingClientRect().bottom,
+        viewportHeight: window.innerHeight,
+        duplicateIdCount: ids.length - uniqueIds.size,
+      };
+    });
+
+    expect(drawerStyles.backdropZ).toBeGreaterThan(2);
+    expect(drawerStyles.drawerZ).toBeGreaterThan(drawerStyles.backdropZ);
+    expect(drawerStyles.drawerZ).toBeLessThan(drawerStyles.toastZ);
+    expect(['auto', 'scroll']).toContain(drawerStyles.bodyOverflowY);
+    expect(Math.abs(drawerStyles.drawerBottom - drawerStyles.viewportHeight)).toBeLessThanOrEqual(1);
+    expect(drawerStyles.duplicateIdCount).toBe(0);
+
+    // Verify read-only singleton contents live-updated inside the open drawer
+    await expect(drawer.locator('#progress-label')).toBeVisible();
+    await expect(drawer.locator('#progress-label')).toHaveText('2 drawn out of 90');
+    await expect(drawer.locator('#remaining-label')).toBeVisible();
+    await expect(drawer.locator('#remaining-label')).toHaveText('88 remaining');
+    await expect(drawer.locator('.legend')).toBeVisible();
+    await expect(drawer.locator('.recent-section')).toBeVisible();
+    await expect(drawer.locator('#recent-list li')).toHaveCount(2);
+    await expect(drawer.locator('#recent-list li').nth(0)).toHaveText(secondDrawn);
+    await expect(drawer.locator('#recent-list li').nth(1)).toHaveText(firstDrawn);
+
+    // Ticket 03 controls stay hidden in Ticket 02
+    await expect(page.locator('.secondary-actions')).toBeHidden();
+    await expect(page.locator('.checker')).toBeHidden();
+
+    // Dismiss via Close button (dismiss i18n label)
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#options-backdrop')).toBeHidden();
+
+    // Reopen and dismiss via dimmed backdrop tap/click (top area above sheet)
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await page.locator('#options-backdrop').click({ position: { x: Math.round(viewport.width / 2), y: 20 } });
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Reopen and dismiss via Escape
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Respects prefers-reduced-motion: reduce
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    const reducedDuration = await page.locator('#options-drawer').evaluate(
+      (el) => parseFloat(getComputedStyle(el).animationDuration),
+    );
+    expect(reducedDuration).toBeLessThanOrEqual(0.01);
+  });
 }
+
+test('resizing from smartphone width with the Options Drawer open resets to Tablet / Desktop Layout', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page);
+  await page.locator('#draw-button').click();
+
+  const trigger = page.getByRole('button', { name: 'Options' });
+  await trigger.click();
+  await expect(page.locator('#options-drawer')).toBeVisible();
+  await expect(page.locator('#options-backdrop')).toBeVisible();
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+
+  await expect(page.locator('#options-drawer')).toBeHidden();
+  await expect(page.locator('#options-backdrop')).toBeHidden();
+  await expect(page.locator('#options-trigger')).toBeHidden();
+  await expect(page.locator('#options-trigger')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.intro .progress-summary')).toBeVisible();
+  await expect(page.locator('.control-panel .recent-section')).toBeVisible();
+  await expect(page.locator('.board-header .legend')).toBeVisible();
+  await expect(page.locator('#progress-label')).toHaveText('1 drawn out of 90');
+
+  const duplicateIdCount = await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('[id]')).map((el) => el.id);
+    return ids.length - new Set(ids).size;
+  });
+  expect(duplicateIdCount).toBe(0);
+
+  // Returning to smartphone width keeps the drawer closed until reopened
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#options-drawer')).toBeHidden();
+  await expect(page.locator('#options-backdrop')).toBeHidden();
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('translates the Options trigger, drawer heading, and close button across all four languages', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page);
+
+  const cases = [
+    { locale: 'en', label: 'Options', closeLabel: 'Close' },
+    { locale: 'fr', label: 'Options', closeLabel: 'Fermer' },
+    { locale: 'de', label: 'Optionen', closeLabel: 'Schließen' },
+    { locale: 'it', label: 'Opzioni', closeLabel: 'Chiudi' },
+  ];
+
+  for (const { locale, label, closeLabel } of cases) {
+    await page.locator('#language-select').selectOption(locale);
+    const trigger = page.locator('#options-trigger');
+    await expect(trigger).toHaveText(label);
+    await trigger.click();
+
+    const drawer = page.getByRole('dialog', { name: label });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('#options-drawer-title')).toHaveText(label);
+    await expect(drawer.locator('#options-close')).toHaveAttribute('aria-label', closeLabel);
+    await drawer.locator('#options-close').click();
+    await expect(drawer).toBeHidden();
+  }
+});
+
+test('Escape leaves the Options Drawer open when the reset dialog is open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page);
+
+  await page.locator('#options-trigger').click();
+  await expect(page.locator('#options-drawer')).toBeVisible();
+
+  await page.evaluate(() => document.querySelector('#reset-dialog').showModal());
+  await expect(page.locator('#reset-dialog')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#reset-dialog')).toBeHidden();
+  await expect(page.locator('#options-drawer')).toBeVisible();
+  await expect(page.locator('#options-trigger')).toHaveAttribute('aria-expanded', 'true');
+});
 
 test('rapid clicks draw one number and enforce the one-second cooldown', async ({ page }) => {
   await openGame(page);
