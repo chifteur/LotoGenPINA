@@ -8,6 +8,7 @@ import {
 } from './persistence.js';
 
 const LANGUAGE_STORAGE_KEY = 'loto-language';
+const SMARTPHONE_QUERY = '(max-width: 767px)';
 const TOAST_DURATION_MS = 5000;
 const ANIMATION_DURATION_MS = 1500;
 const ALL_NUMBERS = Array.from({ length: 90 }, (_, index) => index + 1);
@@ -37,8 +38,32 @@ const elements = {
   toastClose: document.querySelector('#toast-close'),
   resetDialog: document.querySelector('#reset-dialog'),
   confirmReset: document.querySelector('#confirm-reset'),
+  optionsTrigger: document.querySelector('#options-trigger'),
+  optionsBackdrop: document.querySelector('#options-backdrop'),
+  optionsDrawer: document.querySelector('#options-drawer'),
+  optionsClose: document.querySelector('#options-close'),
   announcer: document.querySelector('#announcer'),
 };
+
+const smartphoneMedia = window.matchMedia(SMARTPHONE_QUERY);
+const drawerRelocations = [
+  {
+    element: document.querySelector('.progress-summary'),
+    slot: document.querySelector('[data-drawer-slot="progress"]'),
+  },
+  {
+    element: document.querySelector('.recent-section'),
+    slot: document.querySelector('[data-drawer-slot="recent"]'),
+  },
+  {
+    element: document.querySelector('.legend'),
+    slot: document.querySelector('[data-drawer-slot="legend"]'),
+  },
+].map(({ element, slot }) => {
+  const anchor = document.createComment('drawer-anchor');
+  element.parentNode.insertBefore(anchor, element);
+  return { element, slot, anchor };
+});
 
 const game = createLotoGame();
 let language = loadLanguage();
@@ -136,6 +161,7 @@ function applyTranslations() {
   elements.checkerInput.setAttribute('aria-label', t('checkerTitle'));
   elements.languageSelect.setAttribute('aria-label', t('language'));
   elements.toastClose.setAttribute('aria-label', t('dismiss'));
+  elements.optionsClose.setAttribute('aria-label', t('dismiss'));
   elements.clearChecker.setAttribute('aria-label', t('clearNumbers'));
 
   if (visibleToastKey) {
@@ -386,7 +412,50 @@ function openResetDialog() {
   }
 }
 
+function openOptionsDrawer() {
+  if (!smartphoneMedia.matches) return;
+  elements.optionsBackdrop.hidden = false;
+  elements.optionsDrawer.hidden = false;
+  elements.optionsTrigger.setAttribute('aria-expanded', 'true');
+  elements.optionsClose.focus();
+}
+
+function closeOptionsDrawer({ restoreFocus = false } = {}) {
+  if (elements.optionsDrawer.hidden) return;
+  elements.optionsBackdrop.hidden = true;
+  elements.optionsDrawer.hidden = true;
+  elements.optionsTrigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && smartphoneMedia.matches) {
+    elements.optionsTrigger.focus();
+  }
+}
+
+function syncResponsiveLayout() {
+  if (smartphoneMedia.matches) {
+    for (const { element, slot } of drawerRelocations) {
+      if (element.parentNode !== slot) {
+        slot.append(element);
+      }
+    }
+    return;
+  }
+
+  closeOptionsDrawer({ restoreFocus: false });
+  for (const { element, anchor } of drawerRelocations) {
+    if (element.previousSibling !== anchor) {
+      anchor.after(element);
+    }
+  }
+}
+
 elements.drawButton.addEventListener('click', drawNumber);
+elements.optionsTrigger.addEventListener('click', openOptionsDrawer);
+elements.optionsClose.addEventListener('click', () => {
+  closeOptionsDrawer({ restoreFocus: true });
+});
+elements.optionsBackdrop.addEventListener('click', () => {
+  closeOptionsDrawer({ restoreFocus: true });
+});
 elements.shakeButton.addEventListener('click', () => {
   game.shake();
   persistGame();
@@ -417,6 +486,16 @@ elements.resetDialog.addEventListener('close', () => {
 
 document.addEventListener('keydown', (event) => {
   if (
+    event.key === 'Escape'
+    && !elements.optionsDrawer.hidden
+    && !elements.resetDialog.open
+  ) {
+    event.preventDefault();
+    closeOptionsDrawer({ restoreFocus: true });
+    return;
+  }
+
+  if (
     event.code !== 'Space'
     || event.repeat
     || event.altKey
@@ -436,9 +515,11 @@ buildBoard();
 if (game.drawn.size > 0 && game.nextDrawAt > clockNow()) {
   startCooldownTimer();
 }
+syncResponsiveLayout();
 applyTranslations();
 render();
 
+smartphoneMedia.addEventListener('change', syncResponsiveLayout);
 window.addEventListener('focus', updateCooldown);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {

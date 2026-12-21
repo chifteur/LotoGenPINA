@@ -23,3 +23,10 @@ test('translation interpolates values and resolves unknown languages to English'
   assert.equal(resolveLanguage('unknown'), 'en');
   assert.equal(translate('unknown', 'draw'), 'Draw a number');
 });
+
+test('options label is translated across all supported languages', () => {
+  assert.equal(translate('en', 'options'), 'Options');
+  assert.equal(translate('fr', 'options'), 'Options');
+  assert.equal(translate('de', 'options'), 'Optionen');
+  assert.equal(translate('it', 'options'), 'Opzioni');
+});
